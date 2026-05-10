@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "tester": {
+      "commandName": "Project",
+      "nativeDebugging": true
+    }
+  }
+}

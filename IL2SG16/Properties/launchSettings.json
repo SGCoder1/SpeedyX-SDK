@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "IL2SG16": {
+      "commandName": "Project",
+      "commandLineArgs": "--output lib.dll tester.dll",
+      "nativeDebugging": false
+    }
+  }
+}

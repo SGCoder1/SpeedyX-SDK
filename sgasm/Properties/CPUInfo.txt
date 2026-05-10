@@ -1,0 +1,162 @@
+﻿Data Management Instructions
+----------------------------
+0x01: MV reg/mem, reg/mem/imm8       -- reg/mem = reg/imm8/mem
+0x02: MVP reg imm8/mem               -- reg = imm8/mem (previledged)
+0x03: LM reg, reg/imm8/disp          -- reg = mem[reg/imm8 [+ disp]]
+0x04: SM reg, reg/imm8/disp          -- mem[reg/imm8 [+ disp]] = reg
+
+Arithmetic Instructions
+-----------------------
+0x05: ADD reg, reg/imm8				 -- reg = reg + reg/imm8
+0x06: SUB reg, reg/imm8				 -- reg = reg - reg/imm8
+0x07: MUL reg, reg/imm8				 -- reg = reg * reg/imm8
+0x08: DIV reg, reg/imm8				 -- reg = reg / reg/imm8
+0x09: MOD reg, reg/imm8				 -- Returns the remainder A and B
+
+Jump Instructions
+----------------------
+0x0A: JMP label                      -- Jumps to the specified label unconditionally
+0x0B: JEQ label                      -- Jump to the specified label if the flags return equal
+0x0C: JNQ label                      -- Jump to the specified label if the flags do not return equal
+0x0D: JLS label                      -- Jump to the specified label if the flags return less than
+0x0E: JGT label                      -- Jump to the specified label if the flags return greater than
+0x0F: CALL label                     -- Jumps to the label, saving the return address
+0x10: RET                            -- Returns to the previous stack frame via the saved return address
+
+Stack Instructions
+------------------
+0x11: PUSH reg/imm8                  -- Pushes the value onto the stack
+0x12: POP reg                        -- Pops (removes) the value off the stack to the register
+
+Logical Instructions
+--------------------
+0x13: CMP reg/mem, reg/imm8          -- Compares a register with another register or immediate
+0x14: AND reg/mem, reg/imm8			 -- Performs a bitwise AND operation on both sides
+0x15: OR reg/mem, reg/imm8		     -- Performs a bitwise OR operation on both sides
+0x16: XOR reg/mem, reg/imm8          -- Performs a bitwise XOR operation on both sides
+
+Special Instructions
+--------------------
+0x17: HLT                            -- Halts the CPU and disallows any more instructions to be executed.
+0x18: BKM reg/imm16                  -- Sets the current bank chunk (only 16-bit CPUs support this)
+
+Genaral Purpose Registers (GPRs)
+--------------------------------
+0x01: A0 - 4 bytes
+0x02: A1 - 4 bytes
+0x03: A2 - 4 bytes
+0x04: A3 - 4 bytes
+
+0x05: B0 - 4 bytes
+0x06: B1 - 4 bytes
+0x07: B2 - 4 bytes
+0x08: B3 - 4 bytes
+
+0x09: C0 - 4 bytes
+0x0A: C1 - 4 bytes
+0x0B: C2 - 4 bytes
+0x0C: C3 - 4 bytes
+
+:: Pointer registers
+0x0D: P0 - 4 bytes
+0x0E: P1 - 4 bytes
+0x0F: P2 - 4 bytes
+0x10: P3 - 4 bytes
+
+0x11: P4 - 4 bytes
+0x12: P5 - 4 bytes
+0x13: P6 - 4 bytes
+0x14: P7 - 4 bytes
+
+:: Argument registers
+0x15: R0 - 4 bytes
+0x16: R1 - 4 bytes
+0x17: R2 - 4 bytes
+0x18: R3 - 4 bytes
+
+Special Registers
+-----------------
+:: The following registers are marked special because
+:: they have a specific purpose.
+:: All of these registers have a 16-bit width unless
+:: otherwise specified.
+
+0x19: SO - (System Operation)
+0x1A: ST - (Screen Output Type)
+0x1B: SV - (Screen Output Value)
+0x1C: SF - (System Function, previedge reqired) -- 32-bit
+0x1D: FL - (FLAGS, see Flags section)
+0x1E: FC - (FAULT code, int)
+0x1F: PC - (Program Counter) -- 32-bit
+0x20: CI - (Current Instrucion) -- 32-bit
+0x21: SP - (Stack Pointer) -- 32-bit
+0x22: BP - (Base Pointer) -- 32-bit
+
+Instruction Format
+------------------
+format: mnemonic [dst[, src]]         
+note: In binary, the layout sums up to 4 bytes unless
+otherwise specified.
+
+Normal
+============
+0b: MMMI_IIII DDDD_DDDD SSSS_SSSS [RESERVD]
+
+Addressing (4 or 8 bytes - i16 or i32 addr)
+============
+ie: mv a0, [0x5000]
+0b: MMMI_IIII DDDD_DDDD AAAA_AAAA AAAA_AAAA
+0b: MMMI_IIII DDDD_DDDD [PADDING] [PADDING] AAAA_AAAA AAAA_AAAA AAAA_AAAA AAAA_AAAA
+    <byte 01> <byte 02> <byte 03> <byte 04> <byte 05> <byte 06> <byte 07> <byte 08>
+
+Displacement
+============
+0b: MMMI_IIII DDDD_DDDD BBBB_BBBB VVVV_VVVV
+
+Key
+============
+M = metadata
+I = instruction mnemonic
+D = destination reg
+S = source reg
+B = base reg
+A = address constant
+V = displacement value
+P = padding
+
+CPU Flags
+---------
+:: The flags below are ordered from lowest to
+:: highest enumeration value. These are set in
+:: the (FL)ags register by the CMP instruction.
+
+CMEQU (ComparedEqual)
+CMLSS (ComparedLess)
+CMGRT (ComparedGreater)
+OVFLW (ArithOverflow)
+
+
+Memory Layout
+-------------
+:: The following ranges specify to the allocations 
+:: of these specific items. The address specified is
+:: in MMIO form.
+
+:: ROM Chip
+0x0000-0x0FFF: BIOS
+
+:: MMIO
+0x1000-0x1FFF: Devices
+
+:: (What's actually allocated)
+0x1000-0x1003: RAM Info Interface (RII)
+0x1004-0x100B: External Hardware Controller Interface (EHCI)
+
+:: RAM
+Minimum Amount: 16 KB (16, 384 bytes)
+0x2000 - 0x2FFF: Program
+0x3000 - 0x37FF: Stack
+0x3800 - 0x3FFF: Heap
+0x4000 - 0x4FFF: Console (no backward scrolling)
+0x5000 - 0x57FF: BIOS RAM (General purpose once BIOS is no longer needed)
+0x5800 - 0x5FFF: General purpose

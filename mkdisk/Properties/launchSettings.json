@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "mkdisk": {
+      "commandName": "Project",
+      "commandLineArgs": "-img eof -ds 1 -d img-dat",
+      "nativeDebugging": false
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "SG Assembler",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "dotnet: build SGASM",
+            "program": "${workspaceFolder}/sgasm/bin/Debug/net8.0-windows/sgasm.dll",
+            "args": ["-st", "SourceFile", "-ot", "Library", "-o", "hello.sgexe", "asmlib/hello.asm"],
+            "cwd": "${workspaceFolder}/sgasm/bin/Debug/net8.0-windows",
+            "requireExactSource": false,
+            "enableStepFiltering": false,
+            "stopAtEntry": false,
+            "justMyCode": false,
+            "console": "internalConsole"
+        },
+        {
+            "name": "Emulator Launch",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "dotnet: build Emulator",
+            "program": "${workspaceFolder}/sgvmemulator/bin/Debug/net8.0-windows/sgvmemulator.dll",
+            "args": ["--exe", "${workspaceFolder}/sgvmemulator/bin/debug/net8.0-windows/hello.sgexe"],
+            "cwd": "${workspaceFolder}",
+            "requireExactSource": false,
+            "stopAtEntry": false,
+            "justMyCode": false,
+            "enableStepFiltering": false
+        },
+        {
+            "name": "SGC Compiler",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "dotnet: build SGCC",
+            "program": "${workspaceFolder}/sgcCore/bin/Debug/net8.0/sgcc.dll",
+            "args": [
+                "-c",
+                "corlibs\\src\\cmd.sc",
+                "--showIL"
+            ],
+            "cwd": "${workspaceFolder}\\sgcCore\\bin\\Debug\\net8.0\\",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "requireExactSource": false,
+            "enableStepFiltering": false
+
+        }
+    ],
+
+    "emuDisk":"--disk",
+    "emuExec":"--exe",
+}

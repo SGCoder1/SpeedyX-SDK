@@ -1,0 +1,36 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"type": "dotnet",
+			"task": "build c:\\Users\\nobis\\Downloads\\Compiler\\sgasm\\sgasm.csproj",
+			"file": "c:\\Users\\nobis\\Downloads\\Compiler\\sgasm\\sgasm.csproj",
+			"group": "build",
+			"problemMatcher": [],
+			"label": "dotnet: build SGASM"
+		},
+		{
+			"type": "dotnet",
+			"task": "build c:\\Users\\nobis\\Downloads\\Compiler\\sgcCore\\sgcc.csproj",
+			"file": "c:\\Users\\nobis\\Downloads\\Compiler\\sgcCore\\sgcc.csproj",
+			"group": "build",
+			"problemMatcher": [],
+			"label": "dotnet: build SGCC"
+		},
+		{
+			"type": "dotnet",
+			"task": "build c:\\Users\\nobis\\Downloads\\Compiler\\sgvmemulator\\sgvmemulator.csproj",
+			"file": "c:\\Users\\nobis\\Downloads\\Compiler\\sgvmemulator\\sgvmemulator.csproj",
+			"group": "build",
+			"problemMatcher": [],
+			"label": "dotnet: build Emulator"
+		},
+		{
+			"type": "dotnet",
+			"task": "build",
+			"group": "build",
+			"problemMatcher": [],
+			"label": "dotnet: build"
+		}
+	]
+}

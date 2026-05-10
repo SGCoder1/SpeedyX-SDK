@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "sgcc": {
+      "commandName": "Project",
+      "commandLineArgs": "-t obj -a -op 3 -o bios\\obj\\bios-sgc.sobj bios\\src\\*.sc",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "sgvmemulator": {
+      "commandName": "Project",
+      "commandLineArgs": "--debug --disk eof.img",
+      "nativeDebugging": true
+    }
+  }
+}

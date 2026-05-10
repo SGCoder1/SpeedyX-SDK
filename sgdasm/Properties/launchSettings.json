@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "sgdasm": {
+      "commandName": "Project",
+      "commandLineArgs": "dasm\\obj\\bios-sgc.sobj",
+      "nativeDebugging": false
+    }
+  }
+}

@@ -1,0 +1,878 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>SysExtensions</name>
+    </assembly>
+    <members>
+        <member name="T:SysExtensions.ByteExtensions">
+            <summary>
+            Implements extension methods for <see cref="T:System.Byte"/>.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ByteExtensions.ToMemoryBlock(System.Byte[])">
+            <summary>
+            Converts the array of bytes to a memory stream.
+            </summary>
+            <param name="array">The array to convert from.</param>
+            <returns>A <see cref="T:System.IO.MemoryStream"/> with the array of bytes.</returns>
+        </member>
+        <member name="M:SysExtensions.ByteExtensions.ToPowerOf(System.Int32,System.Int32)">
+            <summary>
+            Multiplies the number by itself by the specified value.
+            </summary>
+            <param name="value">The value to be multiplied by.</param>
+            <param name="powValue">The value that tells how many times to multiply <paramref name="value"/>
+            by itself.</param>
+            <returns>The value to the power of the <paramref name="powValue"/>.</returns>
+        </member>
+        <member name="T:SysExtensions.ColorizedConsole">
+            <summary>
+            Provides methods that could possibly simplify writing text to the standard console with a specific color
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ColorizedConsole.WriteLine(System.Object,System.ConsoleColor)">
+            <summary>
+            Writes the string representation of the object to the console in the specified foreground color.
+            </summary>
+            <param name="value">An object value.</param>
+            <param name="color">The color the object's string representation should be in.</param>
+        </member>
+        <member name="M:SysExtensions.ColorizedConsole.WriteLine(System.Object,System.ConsoleColor,System.Boolean)">
+            <summary>
+            Writes the string representation of the object to the console in the specified foreground color.
+            </summary>
+            <param name="value">An object value.</param>
+            <param name="color">The color the object's string representation should be in.</param>
+            <param name="background"><see langword="true"/> to set background color, 
+            <see langword="false"/> to set foreground color.</param>
+        </member>
+        <member name="M:SysExtensions.ColorizedConsole.WriteLine(System.String,System.ConsoleColor)">
+            <summary>
+            Writes the text to the console in the specified foreground color.
+            </summary>
+            <param name="text">The text to write.</param>
+            <param name="color">The color the text should be in.</param>
+        </member>
+        <member name="M:SysExtensions.ColorizedConsole.WriteLine(System.String,System.ConsoleColor,System.Boolean)">
+            <summary>
+            Writes the text to the console in the specified foreground or background color.
+            </summary>
+            <param name="text">The text to write.</param>
+            <param name="color">The color the text should be in.</param>
+            <param name="background"><see langword="true"/> to set background color, 
+            <see langword="false"/> to set foreground color.</param>
+        </member>
+        <member name="T:SysExtensions.Default`1">
+            <summary>
+            Provides members for their default value of the specified type.
+            </summary>
+            <typeparam name="T"></typeparam>
+        </member>
+        <member name="P:SysExtensions.Default`1.Value">
+            <summary>
+            The field having the default value of the type. Using this
+            by reference is allowed.
+            </summary>
+        </member>
+        <member name="T:SysExtensions.EnumerableExtensions">
+            <summary>
+            Implements methods for all enumerable types such as arrays, lists, etc., extending the <see cref="T:System.Collections.Generic.IEnumerable`1"/> interface.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.CloneAll``1(System.Collections.Generic.IEnumerable{``0})">
+            <summary>
+            Clones all of the elements in the collection, effectively cloning an entire collection.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection instance.</param>
+            <returns>Another collection with the cloned values.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ContainsAny``1(System.Collections.Generic.IEnumerable{``0},``0[])">
+            <summary>
+            Determines whether any of the values is found in the collection.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection instance.</param>
+            <param name="values">The collection of values to find in the collection instance.</param>
+            <returns><see langword="true"/> if any was found; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ConvertTo``1(System.Byte[])">
+            <summary>
+            Converts a byte array to another array of unmanaged stuctures.
+            </summary>
+            <typeparam name="TOther"></typeparam>
+            <param name="source"></param>
+            <returns></returns>
+            <exception cref="T:System.ArgumentException"></exception>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.DeepCloneAll``1(System.Collections.Generic.IEnumerable{``0})">
+            <summary>
+            Clones all of the elements in the collection whose fields of reference types have 
+            their value cloned, effectively cloning an entire collection.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection instance.</param>
+            <returns>Another collection with the deep cloned values.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ForEach``1(System.Collections.Generic.IEnumerable{``0},System.Action{``0,System.Int32})">
+            <summary>
+            Executes an action on the enumerable, including the index of the element.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection to execute with.</param>
+            <param name="action">The action used to execute on each element.</param>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ForEach``1(System.Collections.Generic.IEnumerable{``0},System.Action{``0,``0,System.Int32})">
+            <summary>
+            Executes an action on the enumerable, including the element before the current and the index of the element.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection to execute with.</param>
+            <param name="action">The action used to execute on each element.</param>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.IsNullOrEmpty``1(System.Collections.Generic.IEnumerable{``0})">
+            <summary>
+            Name implied, returns whether the collection is null or empty. Perfer using <see cref="M:System.String.IsNullOrEmpty(System.String)"/>
+            on any <see cref="T:System.String"/>.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source"></param>
+            <returns><see langword="true"/> if either condition was true, false otherwise.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.SequenceEqual``2(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEnumerable{``1},System.Func{``0,``1,System.Boolean})">
+            <summary>
+            Determines if the sequence is equal to the other sequence of a different type using the specified function.
+            </summary>
+            <typeparam name="TSource"></typeparam>
+            <typeparam name="TOther"></typeparam>
+            <param name="source"></param>
+            <param name="other"></param>
+            <param name="func"></param>
+            <returns><see langword="true"/> if the both collections match in sequence; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.IndexOfAny``1(System.Collections.Generic.IEnumerable{``0},``0[])">
+            <summary>
+            Gets the zero-based index of any the specified values in the collection.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection to be searched in.</param>
+            <param name="values">The collection of values to find in the collection instance.</param>
+            <returns>The index of any of the specified value.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.IndexOf``1(System.Collections.Generic.IEnumerable{``0},``0)">
+            <summary>
+            Gets the zero-based index of the item.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection to be searched in.</param>
+            <param name="value">The value to find in the collection.</param>
+            <returns>The index of the value.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.IndexOf``1(System.Collections.Generic.IEnumerable{``0},System.Func{``0,System.Boolean})">
+            <summary>
+            Gets the zero-based index in the collection that satifies the condition.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source">The collection to be searched in.</param>
+            <param name="func">The function to test each element for the condition.</param>
+            <returns>The index of the value.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ToHexString(System.Byte[],System.Boolean)">
+            <summary>
+            Converts the sequence of bytes to its corresponding hex string. The maximum size is 8 bytes (<see langword="long"/>).
+            </summary>
+            <param name="bytes">The bytes to convert.</param>
+            <param name="withSpaces"><see langword="true"/> to add spaces; <see langword="false"/> to do otherwise.</param>
+            <returns>The hexadecimal string from the bytes.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.ToHexString(System.Byte[],System.Int32,System.Boolean)">
+            <summary>
+            Converts the sequence of bytes to its corresponding hex string. The maximum size is 8 bytes (<see langword="long"/>).
+            </summary>
+            <param name="bytes">The bytes to convert.</param>
+            <param name="lineBytes">The amount of bytes to add before a new line is inserted.</param>
+            <param name="withSpaces"><see langword="true"/> to add spaces; <see langword="false"/> to do otherwise.</param>
+            <returns>The hexadecimal string from the bytes.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.UntilReaching``1(System.Collections.Generic.IEnumerable{``0},``0)">
+            <summary>
+            Performs an iteration on an enumerable type where it filters any other indicies of the type,
+            starting from the specified value to be reached.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="source"></param>
+            <param name="reachValue"></param>
+            <returns>An <see cref="T:System.Collections.Generic.IEnumerable`1"/> that contains the values of the <paramref name="source"/>
+            before the specified value to be reached.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumerableExtensions.TryGetKey``2(System.Collections.Generic.Dictionary{``0,``1},System.Func{``0,System.Boolean},``0@)">
+            <summary>
+            Tries to get the key by iterating the dictionary and testing each entry.
+            </summary>
+            <typeparam name="TKey"></typeparam>
+            <typeparam name="TValue"></typeparam>
+            <param name="pairs">The dictionary.</param>
+            <param name="selector">The function used to test each key.</param>
+            <param name="key">The key that passed the test.</param>
+            <returns><see langword="true"/> if a key was found with the <paramref name="key"/> parameter populated; 
+            otherwise <see langword="false"/></returns>
+        </member>
+        <member name="T:SysExtensions.EnumExtensions">
+            <summary>
+            Proviedes methods for extending all enumerations (<see langword="enum"/>).
+            </summary>
+        </member>
+        <member name="M:SysExtensions.EnumExtensions.IsInRange``1(``0,``0,``0)">
+            <summary>
+            Returns whether the enum instance is in between the range of the specified lower and higher enumeration bounds.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="enum">The enumeration instance to compare.</param>
+            <param name="lowest">The enumeration value representing the lower bound.</param>
+            <param name="highest">The enumeration value representing the higher bound.</param>
+            <returns><see langword="true"/> if in between; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumExtensions.IsInRangeOrEquals``1(``0,``0,``0)">
+            <summary>
+            Returns whether the enum instance is in between the range of the specified lower and higher enumeration bounds, including the bound
+            values themsevles in the condition.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="enum">The enumeration instance to compare.</param>
+            <param name="lowest">The enumeration value representing the lower bound.</param>
+            <param name="highest">The enumeration value representing the higher bound.</param>
+            <returns><see langword="true"/> if in between or equal; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.EnumExtensions.CombineFlag``1(``0@,``0)">
+            <summary>
+            Combines the specified flag from the enum value.
+            </summary>
+            <typeparam name="TEnum"></typeparam>
+            <param name="value">Enum value.</param>
+            <param name="flag">The flag to combine with.</param>
+        </member>
+        <member name="M:SysExtensions.EnumExtensions.RemoveFlag``1(``0@,``0)">
+            <summary>
+            Removes the specified flag from the enum value.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="value">Enum value.</param>
+            <param name="flag">The flag to remove.</param>
+            <returns>The enum with the removed flag. If it did not contain it, the value is returned with no changes.</returns>
+        </member>
+        <member name="T:SysExtensions.ICloneable`1">
+            <summary>
+            Supports cloning like <see cref="T:System.ICloneable"/>, instead under the specified type.
+            </summary>
+            <typeparam name="TSelf"></typeparam>
+        </member>
+        <member name="M:SysExtensions.ICloneable`1.Clone">
+            <summary>
+            Clones the instance.
+            </summary>
+            <returns>A clone of the current instance.</returns>
+        </member>
+        <member name="T:SysExtensions.IDeepCloneable`1">
+            <summary>
+            Allows the object to create its clone of the same type whose fields of reference
+            types have their values copied.
+            </summary>
+            <typeparam name="TSelf"></typeparam>
+        </member>
+        <member name="M:SysExtensions.IDeepCloneable`1.DeepClone">
+            <summary>
+            Creates a clone of the instance with all of its fields also cloned. Any reference types
+            defined in the class must be cloned to a new reference.
+            </summary>
+            <returns>A clone of the type where each field is cloned.</returns>
+        </member>
+        <member name="T:SysExtensions.ImmutableStrongBox`1">
+            <summary>
+            Holds a readonly reference to a value.
+            </summary>
+            <typeparam name="T"></typeparam>
+        </member>
+        <member name="P:SysExtensions.ImmutableStrongBox`1.Value">
+            <summary>
+            Represents the value that <see cref="T:SysExtensions.ImmutableStrongBox`1"/> references.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ImmutableStrongBox`1.#ctor">
+            <summary>
+            Initializes the class with the default value referenced.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ImmutableStrongBox`1.#ctor(`0)">
+            <summary>
+            Initializes the class with the value.
+            </summary>
+            <param name="value"></param>
+        </member>
+        <member name="T:SysExtensions.Interop.CLangObject">
+            <summary>
+            Represents an object of either a <see langword="struct"/> or <see langword="class"/> in C/C++. 
+            Other classes can derive to implement this behavior.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.Interop.CLangObject.IsFalsy">
+            <summary>
+            When overriden, returns whether the object is falsy.
+            </summary>
+            <returns><see langword="true"/> if falsy, <see langword="false"/> otherwise.</returns>
+        </member>
+        <member name="M:SysExtensions.Interop.CLangObject.op_True(SysExtensions.Interop.CLangObject)">
+            <inheritdoc/>
+        </member>
+        <member name="M:SysExtensions.Interop.CLangObject.op_False(SysExtensions.Interop.CLangObject)">
+            <inheritdoc/>
+        </member>
+        <member name="M:SysExtensions.Interop.CLangObject.op_LogicalNot(SysExtensions.Interop.CLangObject)">
+            <inheritdoc/>
+        </member>
+        <member name="T:SysExtensions.IO.ReversiblePositionStream">
+            <summary>
+            Implements a wrapper over a <see cref="T:System.IO.Stream"/>'s position. This class cannot be inherited.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.IO.ReversiblePositionStream.BaseStream">
+            <summary>
+            Exposes the underlying stream.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.IO.ReversiblePositionStream.#ctor(System.IO.Stream)">
+            <summary>
+            Initializes the class with the stream.
+            </summary>
+            <param name="stream">The stream to wrap over.</param>
+        </member>
+        <member name="M:SysExtensions.IO.ReversiblePositionStream.Dispose">
+            <inheritdoc/>
+        </member>
+        <member name="T:SysExtensions.ObjectCreator">
+            <summary>
+            Provides methods relating to object creation.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ObjectCreator.CreateStruct``1(System.Object[])">
+            <summary>
+            Creates a structure through relfection given the values to set. All are assigned
+            sequentially relative to the order of the fields. See summary 
+            of <see cref="F:System.Runtime.InteropServices.LayoutKind.Sequential"/> for how it works.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="values">The values to be assigned.</param>
+            <returns>A struct with the assigned fields.</returns>
+            <exception cref="T:System.InvalidOperationException" />
+        </member>
+        <member name="M:SysExtensions.ObjectCreator.CreateUnitialized(System.Type)">
+            <summary>
+            Creates an unitialized object with the specified type.
+            </summary>
+            <param name="type">The type to create.</param>
+            <returns>An object whose instance is unitialized.</returns>
+        </member>
+        <member name="M:SysExtensions.ObjectCreator.CreateUnitialized``1">
+            <summary>
+            Creates an unitialized object with the specified type.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <returns>The type whose instance is unitialized.</returns>
+        </member>
+        <member name="T:SysExtensions.ObjectExtensions">
+            <summary>
+            Provides methods for object extension.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ObjectExtensions.ToLowerString(System.Object)">
+            <summary>
+            Creates a copy of the lowercase string representation of the object.
+            </summary>
+            <param name="obj">Any object.</param>
+            <returns>The lowercase equivalent of the string representation.</returns>
+        </member>
+        <member name="M:SysExtensions.ObjectExtensions.ToLowerString(System.Object,System.Boolean)">
+            <summary>
+            Creates a copy of the lowercase string representation of the object with the option 
+            of using the casing rules of the invariant culture.
+            </summary>
+            <param name="obj">Any object.</param>
+            <param name="invariant">Whether to use the invariant culture or not.</param>
+            <returns>The lowercase equivalent of the string representation.</returns>
+        </member>
+        <member name="M:SysExtensions.ObjectExtensions.ToUpperString(System.Object)">
+            <summary>
+            Creates a copy of the uppercase string representation of the object.
+            </summary>
+            <param name="obj">Literally any object.</param>
+            <returns>The uppercase equivalent of the string representation.</returns>
+        </member>
+        <member name="M:SysExtensions.ObjectExtensions.ToUpperString(System.Object,System.Boolean)">
+            <summary>
+            Creates a copy of the uppercase string representation of the object with the option 
+            of using the casing rules of the invariant culture.
+            </summary>
+            <param name="obj">Literally any object.</param>
+            <param name="invariant">Whether to use the invariant culture or not.</param>
+            <returns>The uppercase equivalent of the string representation.</returns>
+        </member>
+        <member name="T:SysExtensions.Result">
+            <summary>
+            Represents a result that can be returned from a method.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.Result.Success">
+            <summary>
+            Gets the instance of a successful result.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.Result.IsSuccessful">
+            <summary>
+            Determines whether the result is successful.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.Result.Code">
+            <summary>
+            The exit code the method returned.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.Result.Message">
+            <summary>
+            The message that the method reported. This can be null if the method returns successfully.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.Result.CreateError(System.Int32,System.String)">
+            <summary>
+            Creates the result instance that returns an error.
+            </summary>
+            <param name="code"></param>
+            <param name="errorMessage"></param>
+            <returns>A <see cref="T:SysExtensions.Result"/> instance representing the error.</returns>
+        </member>
+        <member name="T:SysExtensions.SafeArray`1">
+            <summary>
+            As the name implies, its just an array with some safer properties.
+            </summary>
+            <typeparam name="T"></typeparam>
+        </member>
+        <member name="P:SysExtensions.SafeArray`1.Length">
+            <summary>
+            Gets the length of the array.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.SafeArray`1.IndexOf(`0)">
+            <summary>
+            Gets the index of the value.
+            </summary>
+            <param name="value">The value to find</param>
+            <returns>The index of the value in the array, but -1 if it fails.</returns>
+        </member>
+        <member name="P:SysExtensions.SafeArray`1.Item(System.Int32)">
+            <summary>
+            Gets or sets the element at the specified index.
+            </summary>
+            <param name="index"></param>
+            <returns>The element at the index.</returns>
+        </member>
+        <member name="M:SysExtensions.SafeArray`1.Resize(System.Int32)">
+            <summary>
+            Resizes the array. If the size is lower than the array's length and the
+            elements to be removed are not <see langword="default"/>, throws an exception.
+            </summary>
+            <param name="newSize">The new size of the array.</param>
+            <exception cref="T:System.Exception"></exception>
+        </member>
+        <member name="M:SysExtensions.SafeArray`1.Resize(System.Int32,System.Boolean)">
+            <summary>
+            Resizes the array. If the size is lower than the array's length and any of the 
+            elements to be removed are not <see langword="default"/>, throws an exception.
+            </summary>
+            <param name="newSize">The new size of the array.</param>
+            <param name="forceResize">Forces resize of the array. This could cause data loss.</param>
+            <exception cref="T:System.Exception"></exception>
+        </member>
+        <member name="M:SysExtensions.SafeArray`1.op_Implicit(`0[])~SysExtensions.SafeArray{`0}">
+            <summary>
+            Allows conversion of an array with new[].
+            </summary>
+            <param name="array"></param>
+        </member>
+        <member name="T:SysExtensions.SpanExtensions">
+            <summary>
+            Provides methods to extend the <see cref="T:System.Span`1"/> and <see cref="T:System.ReadOnlySpan`1"/> structs.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.SpanExtensions.AsString(System.ReadOnlySpan{System.Byte})">
+            <summary>
+            Converts a span of bytes to a string.
+            </summary>
+            <param name="span">The byte span.</param>
+            <returns>A <see langword="string"/> converted from the span.</returns>
+        </member>
+        <member name="M:SysExtensions.SpanExtensions.AsString(System.ReadOnlySpan{System.Byte},System.Text.Encoding)">
+            <summary>
+            Converts a span of bytes to a string with a specified encoding.
+            </summary>
+            <param name="span">The byte span.</param>
+            <param name="encoding">The specified encoding to used to get the characters for the string.</param>
+            <returns>A <see langword="string"/> converted from the span.</returns>
+        </member>
+        <member name="T:SysExtensions.StreamExtensions">
+            <summary>
+            Provides extensions to readers containing a base stream or to the derived streams themselves.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.Read(System.IO.MemoryStream,System.Span{System.Char})">
+            <summary>
+            Reads a sequence of bytes and converts them into a span of characters.
+            </summary>
+            <param name="stream">The stream.</param>
+            <param name="chars"></param>
+            <returns></returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.ReadString(System.IO.BinaryReader,System.Int32)">
+            <summary>
+            Reads a string based on the given count of characters. <b>This is not the method
+            that reads the 7-bit prefix.</b>
+            </summary>
+            <param name="reader">The reader.</param>
+            <param name="count">The number of characters to read.</param>
+            <returns>A <see langword="string"/> based on the characters read.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.GetPosition(System.IO.BinaryReader)">
+            <summary>
+            Gets the current position of the base stream in <see cref="T:System.IO.BinaryReader"/>.
+            </summary>
+            <param name="reader">The reader.</param>
+            <returns>The position of the stream.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.GetPosition(System.IO.StreamReader)">
+            <summary>
+            Gets the current position of the base stream in <see cref="T:System.IO.StreamReader"/>.
+            </summary>
+            <param name="reader">The reader.</param>
+            <returns>The position of the stream.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.Seek(System.IO.BinaryReader,System.Int64)">
+            <summary>
+            Seeks to the absolute position of the base stream in <see cref="T:System.IO.BinaryReader"/>.
+            </summary>
+            <param name="reader">The reader.</param>
+            <param name="position">The position to seek to, always relative to the beginning.</param>
+            <returns>The current position in the stream of the reader.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.Seek(System.IO.BinaryReader,System.Int64,System.IO.SeekOrigin)">
+            <summary>
+            Seeks to the specified position of the base stream of <see cref="T:System.IO.BinaryReader"/> relative to the seek origin.
+            </summary>
+            <param name="reader">The reader.</param>
+            <param name="position">The relative position to seek to.</param>
+            <param name="origin">The orgin to use as a reference point.</param>
+            <returns>The current position in the stream of the reader.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.Seek(System.IO.StreamReader,System.Int64)">
+            <summary>
+            Seeks to the absolute position of the base stream in <see cref="T:System.IO.StreamReader"/>.
+            </summary>
+            <param name="reader">The reader.</param>
+            <param name="position">The position to seek to, always relative to the beginning.</param>
+            <returns>The current position in the stream of the reader.</returns>
+        </member>
+        <member name="M:SysExtensions.StreamExtensions.Seek(System.IO.StreamReader,System.Int64,System.IO.SeekOrigin)">
+            <summary>
+            Seeks to the specified position of the base stream of <see cref="T:System.IO.StreamReader"/> relative to the seek origin.
+            </summary>
+            <param name="reader">The reader.</param>
+            <param name="position">The relative position to seek to.</param>
+            <param name="origin">The orgin to use as a reference point.</param>
+            <returns>The current position in the stream of the reader.</returns>
+        </member>
+        <member name="T:SysExtensions.StringExtensions">
+            <summary>
+            Implements extension methods for <see cref="T:System.String"/>.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.ContainsAny(System.String,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Returns whether any of the strings in collection occur in the current instance.
+            </summary>
+            <param name="source">The instance to check.</param>
+            <param name="strings">The collection of possible strings to find.</param>
+            <returns><see langword="true"/> if any was found; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.ContainsAny(System.String,System.String[])">
+            <summary>
+            Returns whether any of the strings in collection occur in the current instance.
+            </summary>
+            <param name="source">The instance to check.</param>
+            <param name="strings">The collection of possible strings to find.</param>
+            <returns><see langword="true"/> if any was found; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.Enclose(System.String,System.Char)">
+            <summary>
+            Adds the character to the beginning and end of the string.
+            </summary>
+            <param name="source"></param>
+            <param name="c">The character to enclose with.</param>
+            <returns>The string with the enclosed characters.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.EqualsAny(System.String,System.String[])">
+            <summary>
+            Checks if the string is equal to the other without case sensitivity.
+            </summary>
+            <param name="s">String instance</param>
+            <param name="other">The string to compare with.</param>
+            <returns><see langword="true"/> if equal, otherwise <see langword="false"/></returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.EqualsAny(System.String,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Checks if the string is equal to any of the the other collection of strings without case sensitivity.
+            </summary>
+            <param name="s">String instance</param>
+            <param name="other">The string to compare with.</param>
+            <returns><see langword="true"/> if any are equal, otherwise <see langword="false"/></returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.IsLower(System.String)">
+            <summary>
+            Gets whether the whole string is in lowercase.
+            </summary>
+            <param name="s">The string instance</param>
+            <returns><see langword="true"/> if lowercase, or <see langword="false"/>otherwise.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.IsUpper(System.String)">
+            <summary>
+            Gets whether the whole string is in uppercase.
+            </summary>
+            <param name="s">The string instance</param>
+            <returns><see langword="true"/> if uppercase, or <see langword="false"/>otherwise.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.NoCaseEquals(System.String,System.String)">
+            <summary>
+            Checks if the string is equal to the other without case sensitivity.
+            </summary>
+            <param name="s">String instance</param>
+            <param name="other">The string to compare with.</param>
+            <returns><see langword="true"/> if equal, otherwise <see langword="false"/></returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.NoCaseEqualsAny(System.String,System.String[])">
+            <summary>
+            Checks if the string is equal to the other without case sensitivity.
+            </summary>
+            <param name="s">String instance</param>
+            <param name="other">The string to compare with.</param>
+            <returns><see langword="true"/> if equal, otherwise <see langword="false"/></returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.NoCaseEqualsAny(System.String,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>
+            Checks if the string is equal to any of the the other collection of strings without case sensitivity.
+            </summary>
+            <param name="s">String instance</param>
+            <param name="other">The string to compare with.</param>
+            <returns><see langword="true"/> if any are equal, otherwise <see langword="false"/></returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.ReplaceAll(System.String,System.Collections.Generic.IEnumerable{System.String},System.String)">
+            <summary>
+            Replaces all the instances of collection the specified strings in the string of the current instance with the new string.
+            </summary>
+            <param name="source">The string instance to be replaced.</param>
+            <param name="oldStrings">The collection of the strings occurences to be replaced.</param>
+            <param name="newString">The new string to replace the occurences of the old values.</param>
+            <returns>The string similar to the instance except the replaced values. 
+            If none of the occurences of <paramref name="oldStrings"/> were found, the instance remains unchanged.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.StartsAndEndsWith(System.String,System.Char)">
+            <summary>
+            Gets whether the string instance starts *and* ends with the specified value.
+            </summary>
+            <param name="source">The string instance</param>
+            <param name="value">The value to compare with the instance.</param>
+            <returns><see langword="true"/> if it satifies the condition; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.StartsAndEndsWith(System.String,System.String)">
+            <summary>
+            Gets whether the string instance starts *and* ends with the specified value.
+            </summary>
+            <param name="source">The string instance</param>
+            <param name="value">The value to compare with the instance.</param>
+            <returns><see langword="true"/> if it satifies the condition; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.StartsAndEndsWith(System.String,System.String,System.StringComparison)">
+            <summary>
+            Gets whether the string instance starts *and* ends with the specified value.
+            </summary>
+            <param name="source">The string instance</param>
+            <param name="value">The value to compare with the instance.</param>
+            <param name="comparison">The comparison stating the rules of how to compare the value and the instance.</param>
+            <returns><see langword="true"/> if it satifies the condition; otherwise <see langword="false"/>.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.ToEscapedString(System.String,System.Char)">
+            <summary>
+            Attempts to display the escape sequence using an escaper. If the string does not have 
+            any, the string remains unchanged.
+            </summary>
+            <param name="s">The string used for the attempt.</param>
+            <param name="escaper">The escape sequence to be displayed.</param>
+            <returns>A string with the displayed escape sequences.</returns>
+        </member>
+        <member name="M:SysExtensions.StringExtensions.ToEscapedString(System.String,System.Char[])">
+            <summary>
+            Attempts to display the escape sequences using escapers. If the string does not have any,
+            the string remains unchanged.
+            </summary>
+            <param name="s">The string used for the attempt.</param>
+            <param name="escapers">The escape sequence to be dispayed.</param>
+            <returns>A string with the displayed escape sequences.</returns>
+        </member>
+        <member name="T:SysExtensions.TemporaryArray`1">
+            <summary>
+            Implements a wrapper around an array that temporarily adds values to it.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.TemporaryArray`1.Item(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="M:SysExtensions.TemporaryArray`1.#ctor(`0[])">
+            <summary>
+            Initializes the class with an array.
+            </summary>
+            <param name="array">The array to wrap over.</param>
+        </member>
+        <member name="M:SysExtensions.TemporaryArray`1.Dispose">
+            <summary>
+            Reverts the temporary changes made during the lifetime of the class.
+            </summary>
+        </member>
+        <member name="T:SysExtensions.TemporaryStack`1">
+            <summary>
+            Implements a wrapper around <see cref="T:System.Collections.Generic.Stack`1"/> that temporarily adds values to it.
+            </summary>
+            <typeparam name="T"></typeparam>
+        </member>
+        <member name="M:SysExtensions.TemporaryStack`1.#ctor(System.Collections.Generic.Stack{`0})">
+            <summary>
+            Initializes using the given stack.
+            </summary>
+            <param name="stack"></param>
+        </member>
+        <member name="M:SysExtensions.TemporaryStack`1.Push(`0)">
+            <summary>
+            Pushes the value onto the stack.
+            </summary>
+            <param name="value">The value to be pushed.</param>
+        </member>
+        <member name="M:SysExtensions.TemporaryStack`1.Pop">
+            <summary>
+            Pops the value out from the stack.
+            </summary>
+            <returns>The value from the top of the stack.</returns>
+        </member>
+        <member name="M:SysExtensions.TemporaryStack`1.Dispose">
+            <summary>
+            Reverts the temporary changes made during the lifetime of the class.
+            </summary>
+        </member>
+        <member name="T:SysExtensions.ValueResult">
+            <summary>
+            Contains static methods for creating value results. (ref <see cref="T:SysExtensions.ValueResult`1"/>)
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ValueResult.CreateSuccess``1(``0)">
+            <summary>
+            Creates a successful <see cref="T:SysExtensions.ValueResult`1"/> instance with a value.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="value">The value that the method will return.</param>
+            <returns>The <see cref="T:SysExtensions.ValueResult`1"/> that represents success.</returns>
+        </member>
+        <member name="M:SysExtensions.ValueResult.CreateError``1(System.Int32,System.String)">
+            <summary>
+            Creates a <see cref="T:SysExtensions.ValueResult`1"/> instance that represents success with a value.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="code">The numerical code that the method will return.</param>
+            <param name="message">The message that the result will hold.</param>
+            <returns>The <see cref="T:SysExtensions.ValueResult`1"/> that represents success.</returns>
+        </member>
+        <member name="T:SysExtensions.ValueResult`1">
+            <summary>
+            Represents a result containing a concrete value that can be returned from a method.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.ValueResult`1.IsSuccessful">
+            <summary>
+            Determines if the the result is successful.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.ValueResult`1.Code">
+            <summary>
+            The exit code the method returned.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.ValueResult`1.Message">
+            <summary>
+            The message that the method reported. This can be null if the method returns successfully.
+            </summary>
+        </member>
+        <member name="P:SysExtensions.ValueResult`1.Value">
+            <summary>
+            The value that the method returned.
+            </summary>
+        </member>
+        <member name="T:SysExtensions.ValueTypeExtensions">
+            <summary>
+            Contains methods that may make using value types easier.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.ValueTypeExtensions.IsDefault``1(``0)">
+            <summary>
+            Checks whether the structure represents its default value.
+            </summary>
+            <typeparam name="T"></typeparam>
+            <param name="structure">The <see langword="struct"/> instance.</param>
+            <returns><see langword="true"/> if equal; <see langword="false"/> otherwise.</returns>
+        </member>
+        <member name="T:SysExtensions.VersionExtensions">
+            <summary>
+            Extends the <see cref="T:System.Version"/> class.
+            </summary>
+        </member>
+        <member name="M:SysExtensions.VersionExtensions.GetNumberOrZero(System.Version,SysExtensions.VersionType)">
+            <summary>
+            Gets the value of the version component specified by <paramref name="type"/>.
+            </summary>
+            <param name="v">The version instance.</param>
+            <param name="type">The component to get its value from.</param>
+            <returns>The numerical value of the version component; or 0 if it was not available (-1).</returns>
+            <exception cref="T:System.ArgumentOutOfRangeException"></exception>
+        </member>
+        <member name="T:SysExtensions.VersionType">
+            <summary>
+            Corresponds to each component of the version.
+            </summary>
+        </member>
+        <member name="F:SysExtensions.VersionType.None">
+            <summary>
+            Corresponds to no version component.
+            </summary>
+        </member>
+        <member name="F:SysExtensions.VersionType.Major">
+            <summary>
+            Corresponds to the first numerical component (*.N.N.N).
+            </summary>
+        </member>
+        <member name="F:SysExtensions.VersionType.Minor">
+            <summary>
+            Corresponds to the second numerical component (N.*.N.N).
+            </summary>
+        </member>
+        <member name="F:SysExtensions.VersionType.Build">
+            <summary>
+            Corresponds to the second numerical component (N.N.*.N).
+            </summary>
+        </member>
+        <member name="F:SysExtensions.VersionType.Revision">
+            <summary>
+            Corresponds to the second numerical component (N.N.N.*).
+            </summary>        
+        </member>
+    </members>
+</doc>

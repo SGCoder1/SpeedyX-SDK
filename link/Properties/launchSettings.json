@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "link": {
+      "commandName": "Project",
+      "commandLineArgs": "-t flat bios-lnk\\bios-*.sobj -o bios-lnk\\bios16.rom",
+      "nativeDebugging": true
+    }
+  }
+}

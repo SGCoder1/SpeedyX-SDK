@@ -1,0 +1,22 @@
+﻿SG Code Byte Format
+=====================
+
+0x0F = null
+
+0x10 = bool
+
+0x20 = int
+
+0x30 = char 
+
+0x40 = Variable
+
+0x60 = Method
+
+0x70 = extern
+
+0x80 = Data Type Pointer
+
+0xAF = import 
+
+0xFF = native
