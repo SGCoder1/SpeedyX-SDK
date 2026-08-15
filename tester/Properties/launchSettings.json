@@ -2,7 +2,8 @@
   "profiles": {
     "tester": {
       "commandName": "Project",
-      "nativeDebugging": true
+      "remoteDebugEnabled": false,
+      "debugEngines": "managed"
     }
   }
 }

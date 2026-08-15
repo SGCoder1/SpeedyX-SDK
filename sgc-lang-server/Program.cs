@@ -10,14 +10,14 @@ namespace sgc_lang_server
         static void Main(string[] args)
         {
 #if DEBUG
-            Logger.WriteLine("Language Server started.");
+            SGCLogger.WriteLine("Language Server started.");
 #endif
 
             Stream input = Console.OpenStandardInput();
             Stream output = Console.OpenStandardOutput();
 
             JsonRpc rpc = new(output, input);
-            LangServer server = new(rpc);
+            SGCodeLangServer server = new(rpc);
 
             rpc.AddLocalRpcTarget(server);
             rpc.StartListening();

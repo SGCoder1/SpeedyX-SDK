@@ -1,6 +1,7 @@
 ﻿using DOS.SDK.Runtime.Processor;
 using DOS.SDK.Runtime.Structs;
 using SysExtensions;
+using SysExtensions.IO;
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using System.Diagnostics;
@@ -342,13 +343,13 @@ internal static partial class Program
                                         sw.Write($"0x{d.offset:x2}");
                                         sw.Write("], ");
 
-                                        sw.WriteLine(d.reg.ToLowerString());
+                                        sw.WriteLine(d.dst.ToLowerString());
                                         continue;
                                     }
 
                                 case OperandMode.dispR:
                                     {
-                                        sw.Write(d.reg.ToLowerString());
+                                        sw.Write(d.dst.ToLowerString());
                                         sw.Write(", ");
 
                                         if (d.baseReg == 0)

@@ -2,7 +2,7 @@
 
 namespace sgc_lang_server
 {
-    internal static class Logger
+    internal static class SGCLogger
     {
         internal static void WriteLine(string message)
         {

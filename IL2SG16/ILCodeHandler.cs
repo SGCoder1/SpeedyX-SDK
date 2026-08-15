@@ -1,7 +1,7 @@
 ﻿using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.Parsing;
-using DOS.SDK.Build.Syntax.IR;
+using DOS.SDK.Build.Syntax.Intermediate;
 using Mono.Cecil.Cil;
 using SysExtensions;
 using System.Collections.Generic;
@@ -40,7 +40,7 @@ namespace IL2SG16
             Debug.Assert(value != null, "Is the instruction or the operand null?");
 
             SGAssemblyString str = new($"str{(num == 0 ? "" : num)}", value);
-            str.Resolve(parser.CalculateDataOffset());
+            str.Resolve(parser.GetCurrentDataOffset());
             parser.Data.Add(str);
 
             stack.Push(new AnyValueNode(str.Name, IROffsetAttribute.dtsect, (uint)str.Address));

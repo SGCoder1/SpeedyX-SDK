@@ -1,7 +1,7 @@
 ﻿using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.Parsing;
-using DOS.SDK.Build.Syntax.IR;
+using DOS.SDK.Build.Syntax.Intermediate;
 using Mono.Cecil;
 using SysExtensions;
 using System;
@@ -39,12 +39,11 @@ namespace IL2SG16.Exports
             cache.parameters = [.. definition.Parameters.Select(m => {
                 LocalVariableCache c = default;
                 c.name = m.Name;
-                c.type.name = __as_sgcode_type(m.ParameterType, out c.type.pointer);
+                c.type = __as_sgcode_type(m.ParameterType);
                 return c;
             })];
-            cache.returnType = new() {
-                name = __as_sgcode_type(definition.ReturnType, out cache.returnType.pointer),
-            };
+
+            cache.returnType = __as_sgcode_type(definition.ReturnType);
             return cache;
         }
 
@@ -148,9 +147,9 @@ namespace IL2SG16.Exports
                 if (__ctor(mref))
                 {
                     ValueNode value = evaluation.Pop();
-                    BuildParser.Active.Text.Add(new("push", $"[{value.Value}]"));
-                    BuildParser.Active.Text.Add(new("push", "2"));
-                    BuildParser.Active.Text.Add(new("call", "bios_fopen?pCB"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("push", $"[{value.Value}]"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("push", "2"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("call", "bios_fopen?pCB"));
                     return;
                 }
             }
@@ -163,7 +162,7 @@ namespace IL2SG16.Exports
             MethodDefinition lDef = left.Resolve();
             MethodDefinition rDef = right.Resolve();
             MethodDefinition rawCtor = lDef.IsConstructor ? lDef : rDef;
-            int paramCount = 0;
+            int paramCount;
 
             if ((lDef.IsConstructor ? lDef : rDef).IsConstructor) // in case both plug implementations were passed
             {
@@ -229,46 +228,37 @@ namespace IL2SG16.Exports
             return false;
         }
 
-        private static string __as_sgcode_type(TypeReference reference, out bool pointer)
+        private static TypeCache __as_sgcode_type(TypeReference reference)
         {
             if (reference.Namespace != "System")
             {
-                pointer = false;
-                return reference.Name;
+                return new() { name = reference.Name };
             }
 
-            string name = reference.Name;
-            if (pointer = reference.IsPointer)
+            TypeCache result = new() { name = reference.Name };
+            if (reference.IsPointer)
             {
-                name = name.Remove(name.Length - 1);
+                result.kind.CombineFlag(TypeCacheKind.Pointer);
+                result.name = result.name.Remove(result.name.Length - 1);
             }
 
-            switch (name)
+            if (result.name == nameof(String))
             {
-                case "Void":
-                    return "null";
-
-                case "Boolean":
-                    return "bool";
-
-                case "Byte":
-                    return "byte";
-
-                case "Char":
-                    return "char";
-
-                case "Int16":
-                case "Int32":
-                case "Int64":
-                    return "int";
-
-                case "String":
-                    pointer = true;
-                    return "char";
-
-                default:
-                    return string.Empty;
+                result.kind.CombineFlag(TypeCacheKind.Pointer);
+                result.name = "char";
+                return result;
             }
+
+            result.name = result.name switch
+            {
+                "Void" => "null",
+                "Boolean" => "bool",
+                "Byte" => "byte",
+                "Char" => "char",
+                "Int16" or "Int32" or "Int64" => "int",
+                _ => string.Empty,
+            };
+            return result;
         }
     }
 }

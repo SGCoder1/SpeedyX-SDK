@@ -1,5 +1,5 @@
 ﻿using DOS.SDK.Build.Parsing;
-using DOS.SDK.Build.Syntax.IR;
+using DOS.SDK.Build.Syntax.Intermediate;
 using System;
 using System.Collections.Generic;
 

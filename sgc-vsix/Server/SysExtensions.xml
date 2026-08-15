@@ -98,7 +98,7 @@
         </member>
         <member name="M:SysExtensions.EnumerableExtensions.ConvertTo``1(System.Byte[])">
             <summary>
-            Converts a byte array to another array of unmanaged stuctures.
+            Converts a byte array to another array of stuctures.
             </summary>
             <typeparam name="TOther"></typeparam>
             <param name="source"></param>

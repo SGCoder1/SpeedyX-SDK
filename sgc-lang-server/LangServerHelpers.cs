@@ -1,10 +1,12 @@
 ﻿using DOS.SDK.Build;
 using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.BuildResources;
+using DOS.SDK.Build.Server.Filters;
 using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Noding;
 using DOS.SDK.Build.Syntax.Stream;
 using Microsoft.VisualStudio.LanguageServer.Protocol;
+using SysExtensions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,20 +26,23 @@ namespace sgc_lang_server
             SemanticTokenTypes.Class,
             SemanticTokenTypes.Struct,
             SemanticTokenTypes.Function,
-            "default" /* for default coloring */];
+            SemanticTokenTypes.Default /* for default coloring */];
 
         internal static readonly string[] TokenModifiers = [
             SemanticTokenModifiers.Declaration,
-            "field",
-            "local",
-            "control",
+            SemanticTokenModifiers.Field,
+            SemanticTokenModifiers.Local,
+            SemanticTokenModifiers.Control,
         ];
 
         // maximum entries for BOTH modifiers and types.
         private const int MaxLegendEntries = 16;
 
         // variables for cache and so it keeps up with the legend updates
+        private static readonly int DefaultIndex = TokenTypes.IndexOf(SemanticTokenTypes.Default);
         private static readonly int FunctionIndex = TokenTypes.IndexOf(SemanticTokenTypes.Function);
+        private static readonly int StructIndex = TokenTypes.IndexOf(SemanticTokenTypes.Struct);
+        private static readonly int ClassIndex = TokenTypes.IndexOf(SemanticTokenTypes.Class);
         private static readonly int VariableIndex = TokenTypes.IndexOf(SemanticTokenTypes.Variable);
         private static readonly int KeywordIndex = TokenTypes.IndexOf(SemanticTokenTypes.Keyword);
         private static readonly int NumberIndex = TokenTypes.IndexOf(SemanticTokenTypes.Number);
@@ -45,9 +50,9 @@ namespace sgc_lang_server
         private static readonly int TypeIndex = TokenTypes.IndexOf(SemanticTokenTypes.Type);
 
         private static readonly int DeclarationModifier = 1 << TokenModifiers.IndexOf(SemanticTokenModifiers.Declaration);
-        private static readonly int LocalModifier = 1 << TokenModifiers.IndexOf("local");
-        private static readonly int FieldModifier = 1 << TokenModifiers.IndexOf("field");
-        private static readonly int ControlModifier = 1 << TokenModifiers.IndexOf("control");
+        private static readonly int LocalModifier = 1 << TokenModifiers.IndexOf(SemanticTokenModifiers.Local);
+        private static readonly int FieldModifier = 1 << TokenModifiers.IndexOf(SemanticTokenModifiers.Field);
+        private static readonly int ControlModifier = 1 << TokenModifiers.IndexOf(SemanticTokenModifiers.Control);
 
         internal static CompletionItem[] Keywords = [];
 
@@ -65,13 +70,133 @@ namespace sgc_lang_server
                 throw new InvalidOperationException("One or more values did not exist in the type array.");
             }
 
-            values = [DeclarationModifier, ControlModifier];
+            values = [DeclarationModifier, ControlModifier, LocalModifier, ControlModifier];
             if (values.IndexOf(-1) >= 0)
             {
                 throw new InvalidOperationException("One or more values did not exist in the modifier array.");
             }
 
             InitKeywordList();
+        }
+
+        internal static CompletionItem[] GetCompletionItems(ClassCache cache, FilterEntry entry)
+        {
+            List<string> usedNames = [];
+            List<CompletionItem> items = [];
+            bool memberAccess = (entry.context & FilterCompletionContext.MemberAccess) == FilterCompletionContext.MemberAccess;
+
+            for (int i = 0; i < cache.fields.Length; i++)
+            {
+                FieldCache field = cache.fields[i];
+                items.Add(new()
+                {
+                    Label = field.name,
+                    Kind = CompletionItemKind.Field,
+                    Preselect = memberAccess,
+                    Detail = $"(field) {CacheManager.ToFullType(field.type)} {field.name}{(field.inline ? $"[{field.inlineElemCount}]" : "")}",
+                });
+            }
+
+            for (int i = 0; i < cache.methods.Length; i++)
+            {
+                MethodCache method = cache.methods[i];
+                if (usedNames.Contains(method.name))
+                {
+                    continue;
+                }
+
+                bool scoped = (entry.context & FilterCompletionContext.InsideMethod) == FilterCompletionContext.InsideMethod && i == entry.methodIndex;
+                items.AddRange(GetCompletionItems(method, scoped));
+            }
+
+            return [.. items];
+        }
+
+        internal static CompletionItem[] GetCompletionItems(MethodCache cache, bool insideScope)
+        {
+            List<CompletionItem> items = [];
+
+            if (insideScope)
+            {
+                for (int i = 0; i < cache.parameters.Length; i++)
+                {
+                    LocalVariableCache param = cache.parameters[i];
+                    items.Add(new()
+                    {
+                        Label = param.name,
+                        Kind = CompletionItemKind.Variable,
+                        Preselect = true,
+                        Detail = $"(parameter) {CacheManager.ToFullType(param.type)} {param.name}"
+                    });
+                }
+
+                for (int i = 0; i < cache.variables.Length; i++)
+                {
+                    LocalVariableCache local = cache.variables[i];
+                    items.Add(new()
+                    {
+                        Label = local.name,
+                        Kind = CompletionItemKind.Variable,
+                        Preselect = true,
+                        Detail = $"(local) {CacheManager.ToFullType(local.type)} {local.name}"
+                    });
+                }
+            }
+
+            return [.. items];
+        }
+
+        internal static SignatureInformation[] GetSignatures(MethodCache[] methods)
+        {
+            SignatureInformation[] signatures = new SignatureInformation[methods.Length];
+            for (int i = 0; i < methods.Length; i++)
+            {
+                MethodCache method = methods[i];
+                signatures[i] = new()
+                {
+                    Label = $"{CacheManager.ToFullType(method)}",
+                    Parameters = GetParameters(method)
+                };
+            }
+
+            return signatures;
+        }
+
+        private static ParameterInformation[] GetParameters(MethodCache method)
+        {
+            ParameterInformation[] parameters = new ParameterInformation[method.parameters.Length];
+            for (int i = 0; i < method.parameters.Length; i++)
+            {
+                parameters[i] = new()
+                {
+                    Label = $"{CacheManager.ToFullType(method.parameters[i].type)} {method.parameters[i].name}"
+                };
+            }
+
+            return parameters;
+        }
+
+        internal static int GetActiveParam(MethodCallStatementNode call, uint startChar)
+        {
+            NodeHelper.ResolveMethodCall(call, out _, out var info, out _, out _);
+
+            int currentChar = call.StartChar + 1;
+            if (info.identifier != null)
+                currentChar += info.identifier.Length;
+
+            for (int i = 0; i < call.Arguments.Length; i++)
+            {
+                ArgumentNode arg = call.Arguments[i];
+                currentChar += arg.Name.Length;
+
+                if (currentChar >= startChar)
+                    return i;
+
+                if (i != call.Arguments.Length - 1)
+                    currentChar++;
+            }
+
+            return 0;
         }
 
         private static void InitKeywordList()
@@ -106,6 +231,8 @@ namespace sgc_lang_server
                 KeywordToken or BoolConstantToken => KeywordIndex,
                 IntConstantToken => NumberIndex,
                 CharConstantToken or StringConstantToken => StringIndex,
+                IdentifierToken when CacheReader.Active.GetDefinition(token.Name, out _) == FindMode.Methods => FunctionIndex,
+                IdentifierToken when CacheReader.Active.GetDefinition(token.Name, out _) == FindMode.Class => TypeIndex,
                 IdentifierToken => VariableIndex,
                 TextSymbolToken => TokenTypes.Length - 1,
                 _ => -1,
@@ -114,26 +241,37 @@ namespace sgc_lang_server
 
         internal static int[] GetSemanticData(Node node)
         {
-            List<int> data = [];
+            DynamicSafeArray<int> data = [];
             var items = node.GetChildren();
             int count = items.Count();
             bool methodDecl = false;
+            bool typeDecl = false;
+            CacheReader reader = CacheReader.Active;
 
             switch (node)
             {
+                case TypeDeclarationNode t:
+                    typeDecl = true;
+                    reader.WriteCurrentClass(t);
+                    break;
+
                 case MethodDeclarationNode m:
                     {
                         methodDecl = true;
-                        string decl = m.DeclaringType is null ? "$global" : m.DeclaringType.Identifier.Name;
-                        string[] param = [.. m.Parameters.Select(p => p.DataType.ToString())];
+                        MethodCallCache call = new()
+                        {
+                            declType = m.DeclaringType is not null ? new() { name = m.DeclaringType.Identifier.Name } : default,
+                            parameters = CacheManager.CreateParams(m.Parameters),
+                            name = m.Name,
+                        };
 
-                        MethodCache method = CacheReader.Active.GetMethod(decl, m.Name, param, out _);
-                        CacheReader.Active.WriteParameters(method.parameters);
+                        MethodCache method = reader.GetMethod(call, out _);
+                        reader.WriteParameters(method.parameters);
                         break;
                     }
 
                 case VariableDeclarationStatementNode v:
-                    CacheReader.Active.WriteLocalDefinition(v);
+                    reader.WriteLocalDefinition(v);
                     break;
             }
 
@@ -144,73 +282,83 @@ namespace sgc_lang_server
                 if (item is Node n)
                 {
                     int[] layerData = GetSemanticData(n);
-                    data.AddRange(layerData);
+                    data.AddMany(layerData);
                     continue;
                 }
 
                 if (item is Token t)
                 {
                     int deltaLine = m_trueLast != null ? item.Line - m_trueLast.Line : 0;
-                    int deltaStart = CalculateDeltaStartChar(deltaLine, m_trueLast, item);
+                    int deltaStart = CalculateDeltaStartChar((uint)deltaLine, m_trueLast, item);
                     int index = GetTokenNum(t);
-                    int mod = 0;
+                    int mod = reader.GetDefinition(t.Name, out _) switch
+                    {
+                        FindMode.Locals => LocalModifier,
+                        FindMode.Fields => FieldModifier,
+                        FindMode.Methods => DeclarationModifier,
+                        _ => 0,
+                    };
 
                     switch (node)
                     {
+                        case MemberAccessNode m:
+                            mod = i == count - 1 ? FieldModifier : mod;
+                            break;
+
                         case DataTypeNode d:
                             index = KeywordParser.IsDefaultDataType(d.Name) ? KeywordIndex : TypeIndex;
                             break;
 
                         case MethodCallStatementNode when t is IdentifierToken:
                         case MethodDeclarationNode when t is IdentifierToken:
-                            mod = DeclarationModifier;
-                            index = FunctionIndex;
+                            index = mod == DeclarationModifier ? FunctionIndex : index;
                             break;
                     }
 
                     if (m_trueLast is TypeDefinitionToken)
                         index = TypeIndex;
 
+                    if (index == TypeIndex)
+                        index = reader.GetClass(t.Name).structure ? StructIndex : ClassIndex;
+
                     if (BR.SGC.GlobalControlKeywords.Contains(t.Name))
                         mod = ControlModifier;
 
-                    FindMode mode = CacheReader.Active.GetDefinition(t.Name, out _);
-                    mod = mode switch
-                    {
-                        FindMode.Fields => FieldModifier,
-                        FindMode.Locals => LocalModifier,
-                        _ => mod,
-                    };
+                    if (index == FunctionIndex)
+                        mod = DeclarationModifier;
 
                     if (index < 0)
                     {
-                        Logger.WriteLine($"Failed to parse token {t.Name} at ({t.Line}, {t.StartChar}). An invalid index was assigned.");
+                        SGCLogger.WriteLine($"Failed to parse token {t.Name} at ({t.Line}, {t.StartChar}). An invalid index was assigned.");
                         m_trueLast = item;
                         continue;
                     }
 
-                    data.AddRange([
+                    data.AddMany(
                         deltaLine,
                         deltaStart,
                         t.Name.Length,
                         index,
                         mod
-                    ]);
+                    );
 
                     m_trueLast = item;
                     continue;
                 }
             }
 
+            if (typeDecl)
+                reader.ResetCurrentClass();
+
             if (methodDecl)
-                CacheReader.Active.ClearLocalDefinitions();
+                reader.ClearLocalDefinitions();
 
             return [.. data];
         }
 
         internal static void ResetSemanticPosition() => m_trueLast = null;
 
-        internal static int CalculateDeltaStartChar(int deltaLine, SourceSyntaxItem? last, SourceSyntaxItem curr)
+        internal static int CalculateDeltaStartChar(uint deltaLine, SourceSyntaxItem? last, SourceSyntaxItem curr)
         {
             if (last is null)
             {
@@ -228,6 +376,6 @@ namespace sgc_lang_server
                 destination.Add(new CompletionItem { Label = item, Detail = $"{item} keyword", Kind = CompletionItemKind.Keyword });
             }
         }
-
     }
+
 }

@@ -1,14 +1,7 @@
 ﻿using DOS.SDK.Build;
 using DOS.SDK.Build.Binary.Builders;
-using DOS.SDK.Build.Binary.Sections;
-using DOS.SDK.Build.Syntax.IR;
-using Mono.Cecil;
-using Mono.Cecil.Cil;
 using System;
-using System.Collections.Generic;
-using System.Data;
 using System.IO;
-using System.Linq;
 
 namespace IL2SG16
 {
@@ -40,7 +33,7 @@ namespace IL2SG16
             }
 
             parser.AssemblyName = Path.GetFileNameWithoutExtension(managedLibPath) + "_sg16";
-            DefaultBinaryBuilder builder = parser.CreateBuilder();
+            BinaryBuilder builder = parser.CreateBuilder();
             builder.Build();
             return (int)ProgramResult.OK;
         }

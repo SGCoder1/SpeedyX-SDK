@@ -4,7 +4,7 @@ using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.BuildResources;
 using DOS.SDK.Build.Parsing;
 using DOS.SDK.Build.Syntax.Emit;
-using DOS.SDK.Build.Syntax.IR;
+using DOS.SDK.Build.Syntax.Intermediate;
 using IL2SG16.Exports;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -71,7 +71,7 @@ namespace IL2SG16
                         AsmCallingConvention conv = AsmCallingConvention.Normal;
 
                         SGAssemblyLabel label = new(MethodMangler.MangleFull(type.Name, ExportedILGenerator.CreateCache(method)));
-                        label.Resolve(CalculateCodeOffset());
+                        label.Resolve(GetCurrentCodeOffset());
                         symbols.Add(label);
 
                         Code lastCode = 0;

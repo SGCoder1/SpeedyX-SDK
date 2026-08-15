@@ -1,20 +1,4 @@
-﻿using EnvDTE;
-using EnvDTE80;
-using Microsoft.VisualStudio.LanguageServer.Client;
-using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Threading;
-using Microsoft.VisualStudio.Utilities;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.Composition;
-using System.Diagnostics;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
-using Process = System.Diagnostics.Process;
-using Thread = System.Threading.Thread;
-
-namespace sgc_vsix
+﻿namespace sgc_vsix
 {
 #if _VS_LSP_FULLY_SUPPORTED // Visual Studio doesn't fully provide colors for all LSP semantic token types. Therefore, this side of the VSIX can no longer go on.
     [Export(typeof(ILanguageClient))]

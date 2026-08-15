@@ -3,10 +3,10 @@ using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Builders;
 using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.Parsing;
+using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Emit;
 using DOS.SDK.Runtime.Processor;
 using DOS.SDK.Runtime.Structs;
-using SysExtensions;
 using SysExtensions.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -23,6 +23,8 @@ namespace link
         private byte[] m_code;
         private byte[] m_data;
 
+        internal override string ExtensionSearch => "*.sobj";
+
         internal ObjectLinkerParser(BuildOptions options) : base(options)
         {
             m_code = [];
@@ -33,10 +35,11 @@ namespace link
         {
             if (!BuildConsole.WriteBuildMessage(options, outputPath, out string[] paths))
             {
-                problems = [new Problem(sourcePath, false, "Could not find the path of a folder or an object file.", null!)];
+                problems = [new Problem(sourcePath, ProblemKind.Error, "Could not find the path of a folder or an object file.", null!)];
                 return false;
             }
 
+            bool flat = options.OutputType == AssemblyType.flat;
             byte[][] dataBlocks = new byte[paths.Length][];
             byte[][] codeBlocks = new byte[paths.Length][];
             HeaderInfo[] headers = new HeaderInfo[paths.Length];
@@ -69,7 +72,7 @@ namespace link
                 (string path, SGVMHeader header) = headers[i];
                 if (!StructFactory.ValidateHeader(header))
                 {
-                    list.Add(new Problem(path, false, $"The file {path} has an invalid header.", null!));
+                    list.Add(new Problem(path, ProblemKind.Error, $"The file {path} has an invalid header.", null!));
                     continue;
                 }
 
@@ -80,7 +83,7 @@ namespace link
                         break;
 
                     default:
-                        list.Add(new Problem(path, false, $"The file {path} is not an object file.", null!));
+                        list.Add(new Problem(path, ProblemKind.Error, $"The file {path} is not an object file.", null!));
                         continue;
                 }
 
@@ -93,7 +96,7 @@ namespace link
                 dataBlocks[i] = reader.ReadBytes((int)header.data.size);
             }
 
-            if (list.Any(m => !m.IsWarning))
+            if (list.Any(m => m.Kind == ProblemKind.Error))
             {
                 return false;
             }
@@ -173,12 +176,21 @@ namespace link
                         if (m[k] == OperandMode.pcrel)
                         {
                             uint rem = v % 4;
-                            uint rvaBase = header.code.IsDefault() ? codeBase : header.code.rva;
+                            uint rvaBase = header.code.rva;
+                            if (flat)
+                            {
+                                rvaBase = codeBase;
+                                addr -= 0x1000;
+                            }
+
+                            // finalize before calculating offset
+                            addr += (short)codeBase;
+
                             addr = (short)(addr - (rvaBase + v + (4 - rem))); // to avoid corrupting instruction(s)
                         }
 
-                        ref byte rByte = ref m_code[codeBase + v];
-                        Unsafe.As<byte, ushort>(ref rByte) = (ushort)addr;
+                        nuint instructionRef = CalculateInstructionOffset(codeBlocks, v);
+                        InstructionEncoder.EncodeImmediate(ref Unsafe.As<byte, uint>(ref m_code[instructionRef]), (ushort)addr);
                     }
                 }
             }
@@ -202,7 +214,7 @@ namespace link
                 if (!symbol.Resolved)
                 {
                     result = true;
-                    problems.Add(new Problem(string.Empty, false, $"Unresolved reference: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
+                    problems.Add(new Problem(string.Empty, ProblemKind.Error, $"Unresolved reference: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
                 }
             }
 
@@ -212,7 +224,7 @@ namespace link
                 if (!symbol.Resolved)
                 {
                     result = true;
-                    problems.Add(new Problem(string.Empty, false, $"Unresolved import: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
+                    problems.Add(new Problem(string.Empty, ProblemKind.Error, $"Unresolved import: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
                 }
             }
 
@@ -222,12 +234,13 @@ namespace link
                 if (!symbol.Resolved)
                 {
                     result = true;
-                    problems.Add(new Problem(string.Empty, false, $"Unresolved export: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
+                    problems.Add(new Problem(string.Empty, ProblemKind.Error, $"Unresolved export: {symbol.Name} [{MethodMangler.Demangle(symbol.Name, false)}]", null!));
                 }
             }
 
             return result;
         }
+
 
         private static uint CalculateCodeBaseOffset(byte[][] array, int index)
         {
@@ -235,16 +248,45 @@ namespace link
             ArgumentOutOfRangeException.ThrowIfGreaterThan(index, array.Length, nameof(index));
 
             uint result = 0;
-            for (int i = 0; result < array.Length; result++)
+            for (int i = 0; i < array.Length; i++)
             {
                 if (i == index)
-                    return result;
+                    break;
 
                 result += (uint)array[i].Length;
             }
 
+            return result;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static uint CalculateInstructionOffset(uint rawOffset) => rawOffset - (rawOffset % 4);
+
+        private static uint CalculateInstructionOffset(byte[][] codeByteArrays, uint relocOffset)
+        {
+            ArgumentNullException.ThrowIfNull(codeByteArrays, nameof(codeByteArrays));
+            ArgumentOutOfRangeException.ThrowIfEqual(codeByteArrays.Length, 0);
+
+            uint cumlativeBase = 0;
+            uint alignedOffset = CalculateInstructionOffset(relocOffset);
+
+            // instruction must be inside a block:
+            //      - under the bounds of a block
+
+            for (int i = 0; i < codeByteArrays.Length; i++)
+            {
+                ReadOnlySpan<byte> code = codeByteArrays[i];
+                if (alignedOffset < cumlativeBase + code.Length)
+                {
+                    return alignedOffset + cumlativeBase;
+                }
+
+                cumlativeBase += (uint)code.Length;
+            }
+
             return 0;
         }
+
 
         private static void ExtractSymbols(
             BinaryReader reader,
@@ -324,7 +366,7 @@ namespace link
         private static int StrLen(BinaryReader reader)
         {
             int length = 0;
-            using (ReversiblePositionStream stream = new(reader.BaseStream))
+            using (TemporaryPositionStream stream = new(reader.BaseStream))
             {
                 int b;
                 while ((b = stream.BaseStream.ReadByte()) != 0)

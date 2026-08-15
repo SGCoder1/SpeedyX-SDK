@@ -1,4 +1,5 @@
-﻿using SysExtensions;
+﻿using mkdisk.Properties;
+using SysExtensions;
 using System;
 using System.IO;
 
@@ -8,6 +9,8 @@ namespace mkdisk
     {
         private static void Main(string[] args)
         {
+            Console.Title = $"Disk Creation Utility ({AssemblyInfo.Version})";
+
             if (args.Length < 4)
             {
                 Console.WriteLine("Arguments too short!");

@@ -57,7 +57,7 @@ namespace sgdasm
                 int size = Marshal.SizeOf<SGSymbolEntry>();
                 SGSymbolEntry entry = StructFactory.ToStruct<SGSymbolEntry>(br.ReadBytes(size));
 
-                using ReversiblePositionStream stream = new(br.BaseStream);
+                using TemporaryPositionStream stream = new(br.BaseStream);
                 br.Seek(entry.nameOffset);
 
                 string str = br.ReadString(StrLen(br));
@@ -74,7 +74,7 @@ namespace sgdasm
                 int size = Marshal.SizeOf<AsmRelocation>();
                 AsmRelocation entry = StructFactory.ToStruct<AsmRelocation>(br.ReadBytes(size));
 
-                using ReversiblePositionStream stream = new(br.BaseStream);
+                using TemporaryPositionStream stream = new(br.BaseStream);
                 br.Seek(entry.nameOffset);
                 string value = br.ReadString(StrLen(br));
                 relocations.Add(entry, value);
@@ -84,7 +84,7 @@ namespace sgdasm
         internal static int StrLen(BinaryReader reader)
         {
             int len = 0;
-            using ReversiblePositionStream rv = new(reader.BaseStream);
+            using TemporaryPositionStream rv = new(reader.BaseStream);
 
             int value;
             while ((value = rv.BaseStream.ReadByte()) != 0)

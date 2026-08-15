@@ -1,0 +1,21 @@
+{
+  "profiles": {
+    "sgcc": {
+      "commandName": "Project",
+      "commandLineArgs": "-d -t rlib -op 0 -o bios\\obj\\bios.ref.sglib -p bios\\bios.scproj",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    },
+    "WSL": {
+      "commandName": "WSL2",
+      "distributionName": "",
+      "hotReloadEnabled": true
+    },
+    "sgcc-bootloader": {
+      "commandName": "Project",
+      "commandLineArgs": "-d -t obj -op 0 -r bootloader\\deps\\bios.ref.sglib -o bootloader\\obj\\bootloader.sobj -p bootloader\\bootloader.scproj",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    }
+  }
+}

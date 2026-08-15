@@ -25,7 +25,7 @@ namespace sgvmemulator
                     );
 
 #if DEBUG
-                Debugger.Break();
+                DebuggerForm.Break();
 #endif
                 Environment.Exit(ex.HResult);
             }

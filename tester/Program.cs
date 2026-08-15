@@ -1,24 +1,26 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.System;
-using System.Reflection;
-using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace tester
 {
     internal class Program
     {
+        // The C++ runtime will intercept this specific signature on its first execution
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        public static extern uint GetTickCount();
+
         static void Main()
         {
+            uint ms = GetTickCount();
             SGFileStream sgfs = new SGFileStream("killer");
         }
     }
 
-    internal class MainKernel : Kernel
+    internal class MainBootloader : Bootloader
     {
-        protected override void Execute()
+        public override void BootStart(FirmwareAPI api)
         {
-            System.Console.WriteLine($"Custom String");
         }
     }
 }
