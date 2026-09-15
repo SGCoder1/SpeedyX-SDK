@@ -5,7 +5,7 @@ using DOS.SDK.Build.Server.Filters;
 using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Noding;
 using DOS.SDK.Build.Syntax.Stream;
-using Microsoft.VisualStudio.LanguageServer.Protocol;
+using LspTypes;
 using SysExtensions;
 using System;
 using System.Collections.Generic;
@@ -16,8 +16,9 @@ namespace sgc_lang_server
     internal static class LangServerHelpers
     {
         private static SourceSyntaxItem? m_trueLast = null;
+        private static bool m_shouldDeleteNext = false;
 
-        internal static readonly string[] TokenTypes = [
+        internal static readonly SemanticTokenTypes[] TokenTypes = [
             SemanticTokenTypes.Keyword,
             SemanticTokenTypes.String,
             SemanticTokenTypes.Number,
@@ -28,15 +29,16 @@ namespace sgc_lang_server
             SemanticTokenTypes.Function,
             SemanticTokenTypes.Default /* for default coloring */];
 
-        internal static readonly string[] TokenModifiers = [
+        internal static readonly SemanticTokenModifiers[] TokenModifiers = [
             SemanticTokenModifiers.Declaration,
             SemanticTokenModifiers.Field,
             SemanticTokenModifiers.Local,
             SemanticTokenModifiers.Control,
         ];
 
-        // maximum entries for BOTH modifiers and types.
-        private const int MaxLegendEntries = 16;
+
+        private const int MaxLegendEntries = 16; // maximum entries for BOTH modifiers and types.
+        private const int MinTokenAllocation = 256;
 
         // variables for cache and so it keeps up with the legend updates
         private static readonly int DefaultIndex = TokenTypes.IndexOf(SemanticTokenTypes.Default);
@@ -105,6 +107,13 @@ namespace sgc_lang_server
                     continue;
                 }
 
+                items.Add(new()
+                {
+                    Label = method.name,
+                    Kind = CompletionItemKind.Method,
+                    Detail = $"(method) {MethodMangler.Format(method)}"
+                });
+
                 bool scoped = (entry.context & FilterCompletionContext.InsideMethod) == FilterCompletionContext.InsideMethod && i == entry.methodIndex;
                 items.AddRange(GetCompletionItems(method, scoped));
             }
@@ -154,8 +163,8 @@ namespace sgc_lang_server
                 MethodCache method = methods[i];
                 signatures[i] = new()
                 {
-                    Label = $"{CacheManager.ToFullType(method)}",
-                    Parameters = GetParameters(method)
+                    Label = $"{MethodMangler.Format(method)}",
+                    Parameters = GetParameters(method),
                 };
             }
 
@@ -178,22 +187,39 @@ namespace sgc_lang_server
 
         internal static int GetActiveParam(MethodCallStatementNode call, uint startChar)
         {
-            NodeHelper.ResolveMethodCall(call, out _, out var info, out _, out _);
+            ExtractedNodeInfoRef info = default;
+            try
+            {
+                NodeHelper.ResolveMethodCall(call, out var a, out var b, out _, out _);
+                info = a.IsDefault() ? b : a;
+            }
+            catch { }
+            ;
 
             int currentChar = call.StartChar + 1;
             if (info.identifier != null)
                 currentChar += info.identifier.Length;
 
-            for (int i = 0; i < call.Arguments.Length; i++)
+            int length = call.Arguments.Length;
+            int lastIndex = length - 1;
+
+            for (int i = 0; i < length; i++)
             {
                 ArgumentNode arg = call.Arguments[i];
-                currentChar += arg.Name.Length;
+
+                currentChar += arg is not null ? arg.Name.Length : 0;
+
+                if (call.IsMissingLastArgument && i == lastIndex)
+                    currentChar += call.SpacesBetweenLastArgument;
 
                 if (currentChar >= startChar)
                     return i;
 
-                if (i != call.Arguments.Length - 1)
-                    currentChar++;
+                if (i != length - 1)
+                {
+                    ArgumentNode next = call.Arguments[i + 1];
+                    currentChar += arg is not null && next is not null ? next.StartChar - arg.StartChar : 2;
+                }
             }
 
             return 0;
@@ -227,11 +253,11 @@ namespace sgc_lang_server
         {
             return token switch
             {
-                TextSymbolToken when token.IsWordedOperator => KeywordIndex,
-                KeywordToken or BoolConstantToken => KeywordIndex,
+                TextSymbolToken t when t.IsWordedOperator => KeywordIndex,
+                KeywordToken or BoolConstantToken or NullPointerConstantToken => KeywordIndex,
                 IntConstantToken => NumberIndex,
                 CharConstantToken or StringConstantToken => StringIndex,
-                IdentifierToken when CacheReader.Active.GetDefinition(token.Name, out _) == FindMode.Methods => FunctionIndex,
+                IdentifierToken when CacheReader.Active.GetDefinition(token.Name, out _) is FindMode.Methods or FindMode.GlobalFunctions => FunctionIndex,
                 IdentifierToken when CacheReader.Active.GetDefinition(token.Name, out _) == FindMode.Class => TypeIndex,
                 IdentifierToken => VariableIndex,
                 TextSymbolToken => TokenTypes.Length - 1,
@@ -239,11 +265,74 @@ namespace sgc_lang_server
             };
         }
 
-        internal static int[] GetSemanticData(Node node)
+        internal static int[] GetSemanticData(TokenStream stream, CachedSyntaxFilter filter)
         {
-            DynamicSafeArray<int> data = [];
+            ReadOnlySpan<Token> filtered = stream.RawValues.Where(predi_tokens);
+            DynamicSafeArray<int> result = [];
+            result.Preallocate(MinTokenAllocation * 5);  // to avoid calling add a lot.
+
+            CacheReader reader = CacheReader.Active;
+            for (int i = 0; i < filtered.Length; i++)
+            {
+                Token token = filtered[i];
+                int deltaLine = m_trueLast != null ? token.Line - m_trueLast.Line : token.Line - 1;
+                int deltaStart = CalculateDeltaStartChar((uint)deltaLine, m_trueLast, token);
+
+                ICache cache = filter.FilterSymbol((uint)token.Line, (uint)token.StartChar, out bool stringConstant);
+                var index = cache switch
+                {
+                    TypeCache type => type.IsStruct ? StructIndex : type.IsPrimitive ? KeywordIndex : ClassIndex,
+                    MethodCache => FunctionIndex,
+                    FieldCache or LocalVariableCache => VariableIndex,
+                    _ => GetTokenNum(token),
+                };
+                var mod = cache switch
+                {
+                    FieldCache => FieldModifier,
+                    LocalVariableCache => LocalModifier,
+                    MethodCache => DeclarationModifier,
+                    _ => 0,
+                };
+
+                if (BR.SGC.GlobalControlKeywords.Contains(token.Name))
+                    mod = ControlModifier;
+
+                if (index == FunctionIndex)
+                    mod = DeclarationModifier;
+
+                if (index < 0)
+                {
+                    switch (token)
+                    {
+                        case ProcessorDirectiveToken: ++i; break;
+                        case NewLineToken: break;
+                        default:
+                            SGCLogger.WriteLine($"Failed to parse token {token.Name} at ({token.Line}, {token.StartChar}). An invalid index was assigned.");
+                            break;
+                    }
+
+                    m_trueLast = stream[i];
+                    continue;
+                }
+
+                m_trueLast = token;
+                result.AddMany(
+                    deltaLine,
+                    deltaStart,
+                    token.Name.Length,
+                    index,
+                    mod
+                );
+            }
+
+            return result;
+        }
+
+        internal static uint[] GetSemanticData(Node node)
+        {
+            DynamicSafeArray<uint> data = [];
             var items = node.GetChildren();
-            int count = items.Count();
+            int count = items.Length;
             bool methodDecl = false;
             bool typeDecl = false;
             CacheReader reader = CacheReader.Active;
@@ -277,31 +366,31 @@ namespace sgc_lang_server
 
             for (int i = 0; i < count; i++)
             {
-                SourceSyntaxItem? item = items.ElementAtOrDefault(i);
+                SourceSyntaxItem? item = items[i];
 
                 if (item is Node n)
                 {
-                    int[] layerData = GetSemanticData(n);
+                    uint[] layerData = GetSemanticData(n);
                     data.AddMany(layerData);
                     continue;
                 }
 
                 if (item is Token t)
                 {
-                    int deltaLine = m_trueLast != null ? item.Line - m_trueLast.Line : 0;
+                    int deltaLine = m_trueLast != null ? item.Line - m_trueLast.Line : item.Line - 1;
                     int deltaStart = CalculateDeltaStartChar((uint)deltaLine, m_trueLast, item);
                     int index = GetTokenNum(t);
                     int mod = reader.GetDefinition(t.Name, out _) switch
                     {
                         FindMode.Locals => LocalModifier,
                         FindMode.Fields => FieldModifier,
-                        FindMode.Methods => DeclarationModifier,
+                        FindMode.Methods or FindMode.GlobalFunctions => DeclarationModifier,
                         _ => 0,
                     };
 
                     switch (node)
                     {
-                        case MemberAccessNode m:
+                        case MemberAccessNode:
                             mod = i == count - 1 ? FieldModifier : mod;
                             break;
 
@@ -335,11 +424,11 @@ namespace sgc_lang_server
                     }
 
                     data.AddMany(
-                        deltaLine,
-                        deltaStart,
-                        t.Name.Length,
-                        index,
-                        mod
+                        (uint)deltaLine,
+                        (uint)deltaStart,
+                        (uint)t.Name.Length,
+                        (uint)index,
+                        (uint)mod
                     );
 
                     m_trueLast = item;
@@ -360,12 +449,7 @@ namespace sgc_lang_server
 
         internal static int CalculateDeltaStartChar(uint deltaLine, SourceSyntaxItem? last, SourceSyntaxItem curr)
         {
-            if (last is null)
-            {
-                return curr.StartChar;
-            }
-
-            return deltaLine == 0 ? curr.StartChar - last.StartChar : curr.StartChar;
+            return deltaLine == 0 && last is not null ? curr.StartChar - last.StartChar : curr.StartChar - 1;
         }
 
         private static void AddKeywords(string[] keywords, List<CompletionItem> destination)
@@ -375,6 +459,28 @@ namespace sgc_lang_server
                 string item = keywords[i];
                 destination.Add(new CompletionItem { Label = item, Detail = $"{item} keyword", Kind = CompletionItemKind.Keyword });
             }
+        }
+
+        private static bool predi_tokens(Token token)
+        {
+            if (m_shouldDeleteNext)
+            {
+                m_shouldDeleteNext = false;
+                return false;
+            }
+
+            if (token is ProcessorDirectiveToken)
+            {
+                m_shouldDeleteNext = true;
+                return false;
+            }
+
+            if (token is NewLineToken)
+            {
+                return false;
+            }
+
+            return true;
         }
     }
 

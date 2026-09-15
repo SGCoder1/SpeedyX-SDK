@@ -54,6 +54,14 @@ namespace sgdasm
                     state.dataBytes = null!;
                     return default;
                 }
+                
+                if (binaryHeader.artifactType == (ushort)AssemblyType.rlib)
+                {
+                    Console.WriteLine($"Error: Cannot disassemble a reference library.");
+                    state.codeBytes = null!;
+                    state.dataBytes = null!;
+                    return default;
+                }
 
                 br.BaseStream.Seek(binaryHeader.code.offset, SeekOrigin.Begin);
                 state.codeBytes = br.ReadBytes((int)binaryHeader.code.size);

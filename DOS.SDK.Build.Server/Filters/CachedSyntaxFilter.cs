@@ -5,6 +5,7 @@ using DOS.SDK.Build.Syntax.Intermediate;
 using DOS.SDK.Build.Syntax.Noding;
 using DOS.SDK.Build.Syntax.Stream;
 using SysExtensions;
+using System;
 
 namespace DOS.SDK.Build.Server.Filters
 {
@@ -63,16 +64,21 @@ namespace DOS.SDK.Build.Server.Filters
 
                     case MethodDeclarationNode m:
                         {
-                            if (m.IsExternal || !FindScope(m.Body, line, startChar, out var node))
+                            if (m.IsExternal || !FindScope(m, line, startChar, false, out SourceSyntaxItem item))
+                            {
                                 continue;
+                            }
 
-                            switch (node)
+                            switch (item)
                             {
                                 case MemberAccessNode: entry.context |= FilterCompletionContext.MemberAccess; break;
                                 case IncompleteStatementNode ic:
                                     {
                                         if (ic.IsNode(out MemberAccessNode ma))
                                             entry.context |= FilterCompletionContext.MemberAccess;
+
+                                        if (ic.IsNode(out MethodCallStatementNode mc))
+                                            entry.context |= FilterCompletionContext.MethodCall;
 
                                         break;
                                     }
@@ -142,7 +148,14 @@ namespace DOS.SDK.Build.Server.Filters
                 if (!info.IsDefault())
                 {
                     reader.ResetCurrentClass();
-                    return new() { cache = reader.GetMethod(info.left.identifier), foundNode = call };
+
+                    MethodCallCache callCache = new()
+                    {
+                        declType = info.left.dataType,
+                        name = info.left.identifier
+                    };
+
+                    return new() { cache = reader.GetMethod(callCache, out _), foundNode = call };
                 }
 
                 reader.ClearLocalDefinitions();
@@ -170,78 +183,53 @@ namespace DOS.SDK.Build.Server.Filters
             return default;
         }
 
-        internal ICache FilterSymbol(uint line, uint startChar)
+        internal ICache FilterSymbol(uint line, uint startChar, out bool stringConstant)
         {
-            CacheReader reader = CacheReader.Active;
             SourceSyntaxItem item = FilterByPositionAsItem(line, startChar);
             FilterEntry entry = FilterByPosition(line, startChar);
 
-            switch (entry.cache)
+            stringConstant = item is StringConstantToken;
+            if (item.IsTextSymbol(TextSymbol.GetSize))
             {
-                case ClassCache: break;
-                case MethodCache m: reader.CopyLocalInfo(m); break;
+                return CacheManager.Int.Value;
             }
 
-            switch (item)
+            if (item is OperatorNode op)
             {
-                case Token token:
-                    {
-                        ReadOnlySpan<LocalVariableCache> locals = reader.GetLocalDefinitions();
-                        ReadOnlySpan<FieldCache> fields = [.. reader.GetFields(reader.CurrentClass.name), .. reader.GetGlobalFields()];
-                        ReadOnlySpan<MethodCache> methods = reader.GetOverloads(token.Name);
+                if (op.Symbol == TextSymbol.New)
+                {
+                    return CacheReader.Active.GetOperator(op.ArraySpecified ? OperatorKind.NewArray : OperatorKind.New, true);
+                }
 
-                        switch (reader.GetDefinition(token.Name, out TypeCache[] dataTypes))
-                        {
-                            case FindMode.Class: return dataTypes[0];
-                        }
-
-                        for (int i = 0; i < locals.Length; i++)
-                        {
-                            if (locals[i].name == token.Name)
-                            {
-                                return locals[i];
-                            }
-                        }
-
-                        for (int i = 0; i < fields.Length; i++)
-                        {
-                            if (fields[i].name == token.Name)
-                            {
-                                return fields[i];
-                            }
-                        }
-
-                        for (int i = 0; i < methods.Length; i++)
-                        {
-                            if (methods[i].name == token.Name)
-                            {
-                                return methods[i];
-                            }
-                        }                        
-
-                        return null!;
-                    }
-
-                case DataTypeNode dtnode:
-                    {
-                        try
-                        {
-                            return CacheManager.GetTypeFromNode(dtnode);
-                        }
-                        catch
-                        {
-                            return null!;
-                        }
-                    }
-
-                default: return null!;
+                return CacheReader.Active.GetOperator((OperatorKind)(op.Symbol - TextSymbol.Assignment) + 2);
             }
+
+            return Resolve(item, entry, line, startChar);
         }
 
         private static bool Recurse(SourceSyntaxItem item, uint line, uint startChar, out SourceSyntaxItem found)
         {
             switch (item)
             {
+                case OperatorNode op:
+                    {
+                        ReadOnlySpan<SourceSyntaxItem> values = op.GetChildren();
+                        if (values[0].IsPositionOnOrAfter(line, startChar))
+                        {
+                            found = null!;
+                            return true;
+                        }
+
+                        if (values[1].IsPositionOnOrAfter(line, startChar))
+                        {
+                            found = item;
+                            return true;
+                        }
+
+                        break;
+                    }
+
+                case MemberAccessNode:
                 case DataTypeNode:
                 case Token:
                     {
@@ -256,9 +244,10 @@ namespace DOS.SDK.Build.Server.Filters
 
                 case Node node:
                     {
-                        foreach (var values in node.GetChildren())
+                        var values = node.GetChildren();
+                        foreach (var value in values)
                         {
-                            if (Recurse(values, line, startChar, out found))
+                            if (Recurse(value, line, startChar, out found))
                             {
                                 return true;
                             }
@@ -266,15 +255,162 @@ namespace DOS.SDK.Build.Server.Filters
 
                         break;
                     }
-
-
             }
 
             found = null!;
             return false;
         }
 
-        private static bool FindScope(ReadOnlySpan<StatementNode> nodes, uint line, uint startChar, out Node node)
+        private static ICache Resolve(SourceSyntaxItem item, FilterEntry entry, uint line, uint startChar)
+        {
+            CacheReader reader = CacheReader.Active;
+            switch (item)
+            {
+                case BoolConstantToken: return CacheManager.Bool.Value;
+                case CharConstantToken: return CacheManager.Char.Value;
+                case IntConstantToken: return CacheManager.Int.Value;
+                case StringConstantToken: return CacheManager.ToPointer(in CacheManager.Char.Value);
+
+                case Token token:
+                    {
+                        switch (entry.cache)
+                        {
+                            case MethodCache m: reader.CopyLocalInfo(m); break;
+                            case ClassCache c:
+                                {
+                                    reader.SaveCurrentClass();
+                                    reader.WriteCurrentClass(c.name);
+
+                                    for (int i = 0; i < c.methods.Length; i++)
+                                    {
+                                        MethodCache m = c.methods[i];
+                                        if (FindScope(m.body, line, startChar, false, out _))
+                                        {
+                                            reader.CopyLocalInfo(m);
+                                            break;
+                                        }
+                                    }
+
+                                    break;
+                                }
+                        }
+
+                        ICache result = null!;
+                        ReadOnlySpan<LocalVariableCache> locals = reader.GetLocalDefinitions();
+                        ReadOnlySpan<FieldCache> fields = [.. reader.GetFields(reader.CurrentClass.name), .. reader.GetGlobalFields()];
+                        ReadOnlySpan<MethodCache> methods = reader.GetOverloads(token.Name);
+
+                        switch (reader.GetDefinition(token.Name, out TypeCache[] dataTypes))
+                        {
+                            case FindMode.Class: return dataTypes[0];
+                        }
+
+                        for (int i = 0; i < locals.Length; i++)
+                        {
+                            if (locals[i].name == token.Name)
+                            {
+                                result = locals[i];
+                                break;
+                            }
+                        }
+
+                        for (int i = 0; i < fields.Length; i++)
+                        {
+                            if (fields[i].name == token.Name)
+                            {
+                                result = fields[i];
+                                break;
+                            }
+                        }
+
+                        for (int i = 0; i < methods.Length; i++)
+                        {
+                            if (methods[i].name == token.Name)
+                            {
+                                result = methods[i];
+                                break;
+                            }
+                        }
+
+                        reader.RestoreCurrentClass();
+                        reader.ClearLocalDefinitions();
+                        return result;
+                    }
+
+                case MemberAccessNode access:
+                    {
+                        switch (entry.cache)
+                        {
+                            case MethodCache m: reader.CopyLocalInfo(m); break;
+                            case ClassCache c:
+                                {
+                                    for (int i = 0; i < c.methods.Length; i++)
+                                    {
+                                        MethodCache m = c.methods[i];
+                                        if (FindScope(m.body, line, startChar, false, out _))
+                                        {
+                                            reader.CopyLocalInfo(m);
+                                            break;
+                                        }
+                                    }
+
+                                    break;
+                                }
+                        }
+
+                        NodeHelper.ResolveMemberAccess(access, out var right, out var left, out _);
+                        if (access.StartChar + left.identifier.Length >= startChar)
+                        {
+                            reader.ClearLocalDefinitions();
+                            return Resolve(new IdentifierToken(left.identifier, access.Line, access.StartChar), entry, line, startChar);
+                        }
+
+                        if (right.IsDefault())
+                        {
+                            reader.ClearLocalDefinitions();
+                            return null!;
+                        }
+
+                        if (access.StartChar + left.identifier.Length + right.identifier.Length >= startChar)
+                        {
+                            var fields = reader.GetFields(left.dataType.name);
+                            for (int i = 0; i < fields.Length; i++)
+                            {
+                                if (fields[i].name == right.identifier)
+                                {
+                                    reader.ClearLocalDefinitions();
+                                    return fields[i];
+                                }
+                            }
+                        }
+
+                        reader.ClearLocalDefinitions();
+                        return null!;
+                    }
+
+                case DataTypeNode dtnode:
+                    {
+                        try
+                        {
+                            TypeCache cache = CacheManager.GetTypeFromNode(dtnode);
+                            if (!cache.IsFunctionPointer)
+                            {
+                                cache = CacheManager.GetRawElemType(in cache);
+                            }
+
+                            return cache;
+                        }
+                        catch
+                        {
+                            return null!;
+                        }
+                    }
+
+                default: return null!;
+            }
+        }
+
+        private static bool FindScope(ReadOnlySpan<StatementNode> nodes, uint line, uint startChar, bool resolveDuringEnumeration, out Node node)
         {
             for (int i = 0; i < nodes.Length; i++)
             {
@@ -282,8 +418,8 @@ namespace DOS.SDK.Build.Server.Filters
                 {
                     case ConditionStatementNode c:
                         {
-                            if (IsPositionOnOrAfter(c, line, startChar) ||
-                                FindScope(c.Statements, line, startChar, out _))
+                            if (c.IsPositionOnOrAfter(line, startChar) ||
+                                FindScope(c.Statements, line, startChar, resolveDuringEnumeration, out _))
                             {
                                 node = c;
                                 return true;
@@ -294,9 +430,12 @@ namespace DOS.SDK.Build.Server.Filters
 
                     case VariableDeclarationStatementNode vd:
                         {
-                            CacheReader.Active.WriteLocalDefinition(vd);
+                            if (resolveDuringEnumeration)
+                            {
+                                CacheReader.Active.WriteLocalDefinition(vd);
+                            }
 
-                            if (IsPositionOnOrAfter(vd, line, startChar))
+                            if (vd.IsPositionOnOrAfter(line, startChar))
                             {
                                 node = vd;
                                 return true;
@@ -306,7 +445,7 @@ namespace DOS.SDK.Build.Server.Filters
                         }
 
                     case MethodCallStatementNode mc:
-                        if (IsPositionOnOrAfter(mc, line, startChar))
+                        if (mc.IsPositionOnOrAfter(line, startChar))
                         {
                             node = nodes[i];
                             return true;
@@ -317,7 +456,7 @@ namespace DOS.SDK.Build.Server.Filters
                     case ReturnStatementNode:
                     case ExpressionStatementNode:
                     case IncompleteStatementNode:
-                        if (IsPositionOnOrAfter(nodes[i], line, startChar))
+                        if (nodes[i].IsPositionOnOrAfter(line, startChar))
                         {
                             node = nodes[i];
                             return true;
@@ -451,10 +590,14 @@ namespace DOS.SDK.Build.Server.Filters
         {
             if (!bodyOnly)
             {
-                if (cond.Condition.IsPositionOnOrAfter(line, startChar))
+                for (int i = 0; i < cond.Conditions.Length; i++)
                 {
-                    node = cond.Condition;
-                    return true;
+                    BinaryExpressionNode condition = cond.Conditions[i];
+                    if (condition.IsPositionOnOrAfter(line, startChar))
+                    {
+                        node = condition;
+                        return true;
+                    }
                 }
             }
 
@@ -524,9 +667,9 @@ namespace DOS.SDK.Build.Server.Filters
             return position;
         }
 
-        private static ExtractedNodeInfo ResolveCache_MC(StatementNode[] statements, uint line, uint startChar, out MethodCallStatementNode found)
+        private static ExtractedNodeInfo ResolveCache_MC(ReadOnlySpan<StatementNode> statements, uint line, uint startChar, out MethodCallStatementNode found)
         {
-            if (!FindScope(statements, line, startChar, out Node node))
+            if (!FindScope(statements, line, startChar, true, out Node node))
             {
                 found = null!;
                 return default;
@@ -537,13 +680,30 @@ namespace DOS.SDK.Build.Server.Filters
             switch (node)
             {
                 case VariableDeclarationStatementNode vd:
-                    NodeHelper.ResolveVariableDeclaration(vd, out info.left, out _);
-                    break;
+                    {
+                        if (vd.ValueIsNode(out found))
+                        {
+                            NodeHelper.ResolveVariableDeclaration(vd, out info.left, out _);
+                        }
 
+                        break;
+                    }
                 case MethodCallStatementNode call:
                     found = call;
                     NodeHelper.ResolveMethodCall(call, out _, out info.left, out _, out _);
                     break;
+
+                case IncompleteStatementNode incomplete:
+                    {
+                        if (incomplete.IsNode(out MethodCallStatementNode call))
+                        {
+                            found = call;
+                            NodeHelper.ResolveMethodCall(call, out var a, out var b, out _, out _);
+                            info.left = b.IsDefault() ? a : b;
+                        }
+
+                        break;
+                    }
 
                 case ExpressionStatementNode exp:
                     {
@@ -558,7 +718,7 @@ namespace DOS.SDK.Build.Server.Filters
 
                 case ConditionStatementNode cond:
                     {
-                        info = ResolveCache_MC([.. cond.Statements], line, startChar, out found);
+                        info = ResolveCache_MC(cond.Statements, line, startChar, out found);
                         break;
                     }
             }
@@ -566,9 +726,9 @@ namespace DOS.SDK.Build.Server.Filters
             return info;
         }
 
-        private static ExtractedNodeInfo ResolveCache_MA(StatementNode[] statements, uint line, uint startChar)
+        private static ExtractedNodeInfo ResolveCache_MA(ReadOnlySpan<StatementNode> statements, uint line, uint startChar)
         {
-            if (!FindScope(statements, line, startChar, out Node node))
+            if (!FindScope(statements, line, startChar, true, out Node node))
             {
                 return default;
             }
@@ -617,7 +777,7 @@ namespace DOS.SDK.Build.Server.Filters
 
                 case ConditionStatementNode cond:
                     {
-                        info = ResolveCache_MA([.. cond.Statements], line, startChar);
+                        info = ResolveCache_MA(cond.Statements, line, startChar);
                         break;
                     }
             }
@@ -640,7 +800,7 @@ namespace DOS.SDK.Build.Server.Filters
                 if (IsPositionOnOrAfter(arg, line, startChar))
                 {
                     NodeHelper.ResolveArgument(arg, out _, out var info, out _, out _);
-                    break;
+                    return info;
                 }
             }
 
@@ -649,7 +809,7 @@ namespace DOS.SDK.Build.Server.Filters
 
         private static ExtractedNodeInfo ResolveCache(StatementNode[] statements, uint line, uint startChar)
         {
-            if (!FindScope(statements, line, startChar, out Node node))
+            if (!FindScope(statements, line, startChar, true, out Node node))
             {
                 return default;
             }
@@ -726,7 +886,6 @@ namespace DOS.SDK.Build.Server.Filters
         internal string text;
         internal TokenStream stream;
         internal SyntaxTree tree;
-        internal CompilerCache cache;
         internal AssemblerCache asmCache;
     }
 
@@ -744,11 +903,13 @@ namespace DOS.SDK.Build.Server.Filters
         internal MethodCallStatementNode foundNode;
     }
 
-    internal enum FilterCompletionContext
+    internal enum FilterCompletionContext : byte
     {
         None,
         InsideMethod,
         InsideObject,
         MemberAccess = 4,
+        MethodCall = 8,
+        OnFunctionDeclaration = 16,
     }
 }

@@ -2,6 +2,11 @@
   "profiles": {
     "sgdasm": {
       "commandName": "Project",
+      "commandLineArgs": "dasm\\obj\\bios-sgc.sobj",
+      "nativeDebugging": false
+    },
+    "sgdasm-flat": {
+      "commandName": "Project",
       "commandLineArgs": "-f dasm\\flat\\bios16.rom",
       "nativeDebugging": false
     }

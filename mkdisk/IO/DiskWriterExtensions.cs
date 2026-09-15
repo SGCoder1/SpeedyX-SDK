@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 
-namespace mkdisk
+namespace mkdisk.IO
 {
     internal static class DiskWriterExtensions
     {

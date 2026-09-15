@@ -25,7 +25,7 @@ namespace sgcc
             Option<string[]> refPaths = new("-r", "--references") { Description = BR.CLI.Dsc_RefLibs, Arity = ArgumentArity.OneOrMore };
             Argument<string> sourcePath = new("path") { Arity = ArgumentArity.ExactlyOne };
 
-            Console.Title = "SGCode Compiler";
+            Console.Title = $"SGCode Compiler ({AssemblyInfo.Version})";
 
             RootCommand root = [asProject, outputPath, optLevel, asmType, asmDump, preProcess, targetArch, refPaths, sourcePath];
             root.SetAction((result) =>

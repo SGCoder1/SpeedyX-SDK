@@ -3,7 +3,7 @@
     "tester": {
       "commandName": "Project",
       "remoteDebugEnabled": false,
-      "debugEngines": "managed"
+      "debugEngines": "managed-dotnet,native"
     }
   }
 }

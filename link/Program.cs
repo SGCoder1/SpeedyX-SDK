@@ -2,6 +2,7 @@
 using DOS.SDK.Build.Binary.Builders;
 using DOS.SDK.Build.Binary.Generators;
 using DOS.SDK.Build.BuildResources;
+using link.Properties;
 using System.CommandLine;
 
 namespace link
@@ -12,12 +13,9 @@ namespace link
         {
             Option<AssemblyType> type = new("--asmType", "-t") { Description = string.Format(BR.CLI.Dsc_AsmType, "linker"), Required = true };
             Option<string> output = new("--output", "-o") { Description = BR.CLI.Dsc_OutFile, Arity = ArgumentArity.ExactlyOne };
+            Argument<string> path = new("filePath") { Description = BR.CLI.Dsc_SrcObjs, Arity = ArgumentArity.ExactlyOne };
 
-            Argument<string> path = new("filePath")
-            {
-                Description = "The file path to an object file or the directory path to multiple object files.",
-                Arity = ArgumentArity.ExactlyOne,
-            };
+            Console.Title = $"SpeedyX Linker ({AssemblyInfo.Version})";
 
             RootCommand root = [type, path, output];
             root.SetAction(r =>
@@ -45,7 +43,7 @@ namespace link
                 return 1;
             }
 
-            BuildOptions options = new(type, path, output, false, false, OptimizationLevel.None);
+            BuildOptions options = new(type, path, output, false, false, 0);
             ObjectLinkerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {

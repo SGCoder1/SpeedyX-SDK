@@ -14,6 +14,9 @@
 	<GenerateDocumentationFile>False</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="2.0.12" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\DOS.SDK\DOS.SDK\DOS.SDK.csproj" />
     <ProjectReference Include="..\..\SystemExtensions\SystemExtensions.csproj" />
   </ItemGroup>

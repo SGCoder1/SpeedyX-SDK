@@ -1,15 +1,14 @@
-﻿using DOS.SDK.Build.Binary;
+﻿using DOS.SDK.Build;
+using DOS.SDK.Build.Binary;
+using DOS.SDK.Build.Server;
 using DOS.SDK.Build.Server.Filters;
-using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Emit;
 using DOS.SDK.Build.Syntax.Noding;
 using DOS.SDK.Build.Syntax.Stream;
-using Microsoft.VisualStudio.LanguageServer.Protocol;
+using LspTypes;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,10 +18,10 @@ namespace sgc_lang_server
     {
         private void TokenizeOne(Uri uri)
         {
-            string formatted = uri.GetComponents(UriComponents.AbsoluteUri, UriFormat.Unescaped);
+            string formatted = uri.Unescape();
             if (!m_documents.TryGetValue(formatted, out UriSyntaxDocument document))
             {
-                document = new() { text = File.ReadAllText(formatted) };
+                document = new() { text = File.ReadAllText(uri.UnescapeLocal()) };
                 m_documents.Add(formatted, document);
             }
 
@@ -49,7 +48,6 @@ namespace sgc_lang_server
             m_documents[formatted] = document;
         }
 
-
         private void _WriteErrors(ReadOnlySpan<Problem> problems)
         {
             for (int i = 0; i < problems.Length; i++)
@@ -67,22 +65,27 @@ namespace sgc_lang_server
             }
         }
 
-        private async Task _DoDocChange(Uri uri, UriSyntaxDocument document, CancellationToken token)
+        private async Task _DoDocChange(Uri uri, CancellationTokenSource source)
         {
             try
             {
-                await Task.Delay(300, token);
+                await Task.Delay(100, source.Token);
 
-                if (token.IsCancellationRequested)
-                    return;
-
+                SetCacheCancellationToken(source.Token);
                 m_uriDocuments = [.. m_documents.Values];
                 m_cacheDirtyEvent.Set();
-                _ = PushAll();
             }
             catch (OperationCanceledException)
             {
-                m_diags.Clear(); // diagnostics from old AST begone
+                if (m_diags.TryGetValue(uri.Unescape(), out var list))
+                {
+                    list.Clear();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogMessage(new() { MessageType = MessageType.Error, Message = "Something went wrong when changing documents." });
+                LogMessage(new() { MessageType = MessageType.Error, Message = ex.ToString() });
             }
         }
 
@@ -96,18 +99,13 @@ namespace sgc_lang_server
 
             Diagnostic[] diagnostics = [.. diagsToPublish];
             diagsToPublish.Clear();
-            return NotifyDiagnostics(new() { Uri = uri, Diagnostics = diagnostics });
+            return NotifyDiagnostics(new() { Uri = uri.Unescape(), Diagnostics = diagnostics });
         }
 
         private async Task<bool> PushAll()
         {
-            while (!await AcquireCacheLock())
-            {
-            }
-
             if (m_diags.Count == 0)
             {
-                ReleaseCacheLock();
                 return false;
             }
 
@@ -116,32 +114,63 @@ namespace sgc_lang_server
                 _PushDiagnostics(new(kv.Key));
             }
 
-            ReleaseCacheLock();
             return true;
         }
 
-        private static MarkupContent CreateSymbol(DataTypeNode type)
+        private static void CreateSymbol(TypeCache cache, MarkupBuilder builder, bool stringConstant = false)
         {
-            try
+            if (!KeywordParser.IsDefaultDataType(cache.name, out uint size))
             {
-                StringBuilder builder = new();
-                TypeCache cache = CacheManager.GetTypeFromNode(type);
-                uint size = CacheReader.Active.GetClassSize(cache.name);
+                size = CacheReader.Active.GetClassSize(cache.name);
+            }
 
-                builder.AppendLine($"{(cache.IsStruct ? "struct" : "class")} {cache.name}");
-                builder.AppendLine($"Type size: {size} bytes");
-                return new() { Kind = MarkupKind.Markdown, Value = builder.ToString() };
-            }
-            catch
+            if (stringConstant)
             {
-                return CreateMarkupErrorFromException();
+                size = 2;
             }
+
+            builder.WriteCode(stringConstant ? $"{CacheManager.AsPointer(cache)}" : $"{(cache.IsStruct || cache.IsPrimitive ? "struct" : "class")} {cache.name}");
+            builder.WriteText($"Type size: {size} byte{(size != 1 ? "s" : "")}");
         }
 
-        private static MarkupContent CreateMarkupCode(string content) => new() { Kind = MarkupKind.Markdown, Value = $"```sgc\n{content}\n```" };
+        private static void CreateSymbol(FieldCache cache, MarkupBuilder builder)
+        {
+            TypeCache ptrCache = CacheManager.ToPointer(in cache.type);
+            builder.WriteCode($"(field) {(cache.inline ? CacheManager.AsPointer(ptrCache) : CacheManager.ToFullType(cache.type))} {cache.name}");
+        }
 
         private static MarkupContent CreateMarkupError() => new() { Kind = MarkupKind.PlainText, Value = "IntelliSense is currently busy." };
 
         private static MarkupContent CreateMarkupErrorFromException() => new() { Kind = MarkupKind.PlainText, Value = "Could not get hover info." };
+
+        private readonly struct SemanticTokenLockScope : IDisposable
+        {
+            private static readonly SemaphoreSlim m_signal = new(1, 1);
+
+            internal static SemanticTokenLockScope AcquireLock()
+            {
+                m_signal.Wait();
+                return default;
+            }
+
+            internal static async Task<SemanticTokenLockScope> AcquireLockAsync()
+            {
+                await m_signal.WaitAsync();
+                return default;
+            }
+
+            internal static async Task<SemanticTokenLockScope> AcquireLockAsync(CancellationToken token)
+            {
+                await m_signal.WaitAsync(token);
+                return default;
+            }
+
+            internal static void Dispose()
+            {
+                m_signal.Release();
+            }
+
+            void IDisposable.Dispose() => Dispose();
+        }
     }
 }

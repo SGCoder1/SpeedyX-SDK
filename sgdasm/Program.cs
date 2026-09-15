@@ -177,7 +177,6 @@ internal static partial class Program
         Dictionary<DataEntry, string> dataItems = [];
 
         sw.WriteMetadata(ref state);
-
         sw.WriteLine();
         sw.WriteLine(".SECTION .DATA:");
         while (!reader.EndOfData)
@@ -302,7 +301,7 @@ internal static partial class Program
                 continue;
             }
 
-            IInstructionFormat format = Instruction.Format(reader.LastInstruction);
+            IInstructionFormat format = Instruction.Format(MemoryMarshal.AsRef<uint>(reader.LastInstruction));
 
             Debug.Assert(format != null);
             if (inst is SingleOpcodeInstruction)

@@ -4,6 +4,21 @@
       "commandName": "Project",
       "commandLineArgs": "-img eof -ds 1 -d img-dat",
       "nativeDebugging": false
+    },
+    "mkdisk-new": {
+      "commandName": "Project",
+      "commandLineArgs": "--disk-size 1\r\n--partition-size 4\r\n--import-directory img-dat \r\n--mode create\r\n--bootable\r\n--virtual-path $PT0/ \r\neof.img",
+      "nativeDebugging": false
+    },
+    "mkdisk-help": {
+      "commandName": "Project",
+      "commandLineArgs": "/?",
+      "nativeDebugging": false
+    },
+    "mkdisk-list": {
+      "commandName": "Project",
+      "commandLineArgs": "--mode list\r\n--virtual-path $PT0/ \r\neof.img",
+      "nativeDebugging": false
     }
   }
 }

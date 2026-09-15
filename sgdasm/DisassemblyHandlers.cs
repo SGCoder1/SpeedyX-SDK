@@ -60,6 +60,12 @@ namespace sgdasm
                 using TemporaryPositionStream stream = new(br.BaseStream);
                 br.Seek(entry.nameOffset);
 
+                if (dictionary.ContainsKey(entry))
+                {
+                    // Let's avoid an exception, but keep watch.
+                    continue;
+                }
+
                 string str = br.ReadString(StrLen(br));
                 dictionary.Add(entry, str);
             }

@@ -1,4 +1,5 @@
 ﻿using DOS.SDK.Runtime.Structs;
+using mkdisk.IO;
 using System;
 using System.IO;
 
@@ -6,7 +7,7 @@ namespace mkdisk
 {
     internal class ISOCreator
     {
-        internal unsafe static void Create(string fileName, int sizeInMB, string[] files)
+        internal static void Create(string fileName, int sizeInMB, string[] files)
         {
             if (sizeInMB > 1024)
                 throw new Exception("Cannot create a disk with over 1 GB of space.");
@@ -25,7 +26,7 @@ namespace mkdisk
             FileSystemEntry fsentry = Partitioner.GetFileSystem(entry);
 
             // root folder (S:/)
-            DirectoryEntry root = Partitioner.CreateDirectory(fs, entry, fsentry);
+            DirectoryEntry root = Partitioner.CreateDirectory(fsentry);
 
             // boot folder (S:/boot/)
             DirectoryEntry exec = Partitioner.CreateDirectory(ref root, "boot");
@@ -35,9 +36,9 @@ namespace mkdisk
             file.dataSectorCount = 1;
 
             // The entire ISO is hardcoded.
-            fs.WriteToSector(StructFactory.ToArray(record), 0, 1);
-            fs.WriteToSector(StructFactory.ToArray(entry), record.partitionStartSector, 1);
-            fs.WriteToSector(StructFactory.ToArray(fsentry), entry.startSector, 1);
+            fs.WriteToSector(StructFactory.ToArray(record), 0, 1);                             // writeAt: 0
+            fs.WriteToSector(StructFactory.ToArray(entry), record.partitionStartSector, 1);    // writeAt: 2
+            fs.WriteToSector(StructFactory.ToArray(fsentry), entry.startSector, 1);            // writeAt: 3
             fs.WriteToSector(StructFactory.ToArray(root), fsentry.rootDirSector, 1);
             fs.WriteToSector(StructFactory.ToArray(exec), root.startDirectorySector, 1);
             fs.WriteToSector(StructFactory.ToArray(file), exec.startFileSector, 1);

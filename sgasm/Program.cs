@@ -36,7 +36,7 @@ namespace sgasm
 
         private static void __true_main(AssemblyType type, string outputPath, string sourcePath)
         {
-            BuildOptions options = new(type, sourcePath, outputPath, false, false, OptimizationLevel.None);
+            BuildOptions options = new(type, sourcePath, outputPath, false, false, 0);
             AssemblerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {

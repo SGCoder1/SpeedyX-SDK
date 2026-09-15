@@ -1,16 +1,24 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.Runtime.Structs;
-using DOS.SDK.System;
+using mkdisk.Exceptions;
+using mkdisk.IO;
+using SysExtensions;
 using System;
-using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace mkdisk
 {
-    internal static class Partitioner
+    internal static partial class Partitioner
     {
+        internal static string TranslatePath(string fsPath, string workingDirectory)
+        {
+            string translatedFsPath = Path.GetRelativePath(workingDirectory, fsPath);
+            return Path.Combine("/", translatedFsPath.Replace('\\', '/'));
+        }
+
         internal static DiskPartitionEntry GetBootablePartition()
         {
             // Sector sizes are 128 bytes with a maximum of 8
@@ -26,30 +34,123 @@ namespace mkdisk
 
         internal static FileSystemEntry GetFileSystem(DiskPartitionEntry entry)
         {
-            byte[] fsmagic = Encoding.ASCII.GetBytes("SGFS");
+            ReadOnlySpan<byte> fsmagic = "SGFS"u8;
 
             FileSystemEntry fsentry = default;
-            fsentry.magic = Unsafe.As<byte, uint>(ref fsmagic[0]);
-            fsentry.rootDirSector = entry.startSector + 2u;
+            fsentry.magic = MemoryMarshal.AsRef<uint>(fsmagic);
+            fsentry.rootDirSector = entry.startSector + 1u;
             fsentry.clusterSize = 128;
-            fsentry.bitmapStart = entry.startSector + 1u;  // base + bitmapStart
-            fsentry.bitmapBytes = (entry.endSector - entry.startSector + 7) / 8;
             return fsentry;
         }
 
-        internal static unsafe DirectoryEntry CreateDirectory(
-            FileStream stream,
-            DiskPartitionEntry entry,
-            FileSystemEntry fs)
+        internal static FileSystemItemEntry CreateRootDirectory(FileSystemEntry fileSystem)
         {
-            uint sector = entry.startSector + fs.bitmapStart;
-            byte[] sectorBuffer = new byte[Disk.SectorSize];
+            FileSystemItemEntry dir = default;
+            dir.attributes = FileSystemAttribute.Normal | FileSystemAttribute.Directory;
 
-            stream.ReadSector(sectorBuffer, sector, 1);
-            
-            sectorBuffer[0] = BitMasker.MaskBit(sectorBuffer[0], 7);
-            stream.WriteToSector(sectorBuffer, sector, 1);
+            // Assign both sectors the possible values. File or
+            // subdirectory creations will resolve the parent.
+            dir.startEntrySector = fileSystem.rootDirSector + 1u;
+            return dir;
+        }
 
+        internal static FileSystemItemEntry CreateDirectory(ref FileSystemItemEntry parent, string name)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, 16, nameof(name));
+            if ((parent.attributes & FileSystemAttribute.Directory) == 0)
+            {
+                throw new ArgumentException("Parent entry must be a directory.", nameof(parent));
+            }
+
+            if (parent.startEntrySector == 0)
+            {
+                throw new ArgumentException("Parent directory entry must already have a sector. This entry is corrupted.");
+            }
+
+            uint size = (uint)Marshal.SizeOf<FileSystemItemEntry>();
+            Debug.Assert(size == 64);
+
+            parent.numberOfSubItems++;
+
+            FileSystemItemEntry sub = default;
+            sub.attributes = FileSystemAttribute.Normal | FileSystemAttribute.Directory;
+            sub.startEntrySector = parent.startEntrySector + parent.entrySectorCount;
+            sub.creation = DateTime.Now;
+            sub.lastWrite = sub.creation;
+
+            Span<byte> src = Encoding.ASCII.GetBytes(name);
+            src.CopyTo(sub.name);
+            return sub;
+        }
+
+        internal static FileSystemItemEntry CreateFile(ref FileSystemItemEntry parent, string name)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, 16, nameof(name));
+            if ((parent.attributes & FileSystemAttribute.Directory) == 0)
+            {
+                throw new ArgumentException("Parent entry must be a directory.", nameof(parent));
+            }
+
+            if (parent.startEntrySector == 0)
+            {
+                throw new ArgumentException("Parent directory entry must already have a sector. This entry is corrupted.");
+            }
+
+            uint size = (uint)Marshal.SizeOf<FileSystemItemEntry>();
+            Debug.Assert(size == 64);
+
+            parent.numberOfSubItems++;
+
+            FileSystemItemEntry sub = default;
+            sub.attributes = FileSystemAttribute.Normal;
+            sub.startEntrySector = parent.startEntrySector + parent.entrySectorCount;
+            sub.creation = DateTime.Now;
+            sub.lastWrite = sub.creation;
+
+            Span<byte> src = Encoding.ASCII.GetBytes(name);
+            src.CopyTo(sub.name);
+            return sub;
+        }
+
+        internal static void EditFile(DiskWriter writer, ref FileSystemWriteInfo info, ReadOnlySpan<byte> sectorAlignedBuffer)
+        {
+            ArgumentNullException.ThrowIfNull(writer, nameof(writer));
+            MisalignedBufferException.ThrowIfMisaligned(sectorAlignedBuffer);
+
+            if ((info.entry.attributes & FileSystemAttribute.Directory) != 0)
+            {
+                throw new ArgumentException("Entry must be a file.", nameof(info));
+            }
+
+            if (info.entry.startEntrySector == 0)
+            {
+                CreateNewFileInternal(writer, ref info, sectorAlignedBuffer);
+                return;
+            }
+
+            Span<byte> entrySectorBuffer = new byte[Disk.SectorSize]; 
+
+            DiskReader reader = new(writer.Path);
+            reader.ReadSectorRaw(entrySectorBuffer, info.entry.startEntrySector);
+
+            FileDataEntry data = MemoryMarshal.AsRef<FileDataEntry>(entrySectorBuffer);
+                        
+            uint sectorLength = (uint)(sectorAlignedBuffer.Length / Disk.SectorSize);
+            uint remaining = sectorLength - data.dataSectorCount;
+            uint writing = sectorLength - remaining;
+
+            if (sectorLength > data.dataSectorCount)
+            {
+                CreateNewExtentInternal(writer, ref info, data, sectorAlignedBuffer);
+                return;
+            }
+
+            writer.WriteSectorRaw(sectorAlignedBuffer.Slice(0, (int)(writing * Disk.SectorSize)), data.startDataSector);
+            writer.WriteSectorRaw(new byte[Disk.SectorSize * remaining], data.startDataSector + writing);
+        }
+
+        internal static DirectoryEntry CreateDirectory(FileSystemEntry fs)
+        {
             DirectoryEntry dir = default;
             dir.attributes = 0x10u;
 
@@ -60,22 +161,26 @@ namespace mkdisk
             return dir;
         }
 
-        internal static unsafe DirectoryEntry CreateDirectory(ref DirectoryEntry parent, string name)
+        internal static DirectoryEntry CreateDirectory(ref DirectoryEntry parent, string name)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, 16, nameof(name));
 
             parent.numberOfDirectories++;
             parent.startFileSector = 0;
 
-            DirectoryEntry sub = new() { attributes = 0x10u };
-            sub.startFileSector = parent.startDirectorySector + 1u;
+            DirectoryEntry sub = new()
+            {
+                attributes = 0x10u,
+                startFileSector = parent.startDirectorySector + 1u
+            };
             sub.startDirectorySector = sub.startFileSector;
 
-            StructFactory.CopyToFixedField(name, ref sub.name[0], 16, name.Length);
+            Span<byte> src = Encoding.ASCII.GetBytes(name);
+            src.CopyTo(sub.name);
             return sub;
         }
 
-        internal static unsafe FileEntry CreateFile(ref DirectoryEntry parent, string name)
+        internal static FileEntry CreateFile(ref DirectoryEntry parent, string name)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan(name.Length, 16, nameof(name));
 
@@ -83,8 +188,27 @@ namespace mkdisk
             parent.startDirectorySector = 0;
 
             FileEntry file = new() { attributes = 0x10u, startDataSector = parent.startFileSector + 1 };
-            StructFactory.CopyToFixedField(name, ref file.name[0], 16, name.Length);
+
+            Span<byte> src = Encoding.ASCII.GetBytes(name);
+            src.CopyTo(file.name);
             return file;
         }
+
+        private static uint GetAvailableSectorOrThrow(DiskWriter writer, uint requiredSectors)
+        {
+            int result = writer.GetAvailableSector((int)requiredSectors);
+            if (result < 0)
+            {
+                throw new StorageFullException();
+            }
+
+            return (uint)result;
+        }
+    }
+
+    internal ref struct FileSystemWriteInfo
+    {
+        internal ref FileSystemItemEntry entry;
+        internal uint writingSector;
     }
 }

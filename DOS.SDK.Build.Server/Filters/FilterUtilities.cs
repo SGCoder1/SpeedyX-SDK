@@ -1,6 +1,7 @@
 ﻿using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Noding;
 using DOS.SDK.Build.Syntax.Stream;
+using System;
 
 namespace DOS.SDK.Build.Server.Filters
 {
@@ -20,8 +21,11 @@ namespace DOS.SDK.Build.Server.Filters
                     {
                         int increment = GetNodeChars(n);
 
-                        if (item is MethodCallStatementNode)
+                        if (item is MethodCallStatementNode ||
+                            item is IncompleteStatementNode i && i.IsNode(out MethodCallStatementNode _))
+                        {
                             increment++;
+                        }
 
                         return item.Line >= line && charBase + increment >= startChar;
                     }
@@ -45,10 +49,19 @@ namespace DOS.SDK.Build.Server.Filters
 
                     case ArgumentNode arg:
                         {
-                            if (node is MethodCallStatementNode m &&
-                                m.Arguments.IndexOf(arg) != m.Arguments.Length - 1)
+                            if (node is MethodCallStatementNode m ||
+                                node is IncompleteStatementNode i && i.IsNode(out m))
                             {
                                 position++;
+                                if (m.IsMissingLastArgument)
+                                {
+                                    position++;
+                                }
+
+                                if (m.Arguments.IndexOf(arg) != m.Arguments.Length - 1)
+                                {
+                                    position++;
+                                }
                             }
 
                             position += GetNodeChars(arg);

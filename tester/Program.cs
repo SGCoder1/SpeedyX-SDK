@@ -1,5 +1,6 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.System;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace tester
@@ -12,6 +13,9 @@ namespace tester
 
         static void Main()
         {
+            MethodInfo? method = typeof(MainBootloader).GetMethod("BootStart");
+            method?.Invoke(new MainBootloader(), [new FirmwareAPI() { }]);
+
             uint ms = GetTickCount();
             SGFileStream sgfs = new SGFileStream("killer");
         }

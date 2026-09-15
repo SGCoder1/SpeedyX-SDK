@@ -3,7 +3,11 @@ using DOS.SDK.Build.Server;
 using DOS.SDK.Build.Syntax.Emit;
 using DOS.SDK.Build.Syntax.Intermediate;
 using DOS.SDK.Build.Syntax.Noding;
+using LspTypes;
+using Microsoft.VisualStudio.Threading;
+using SysExtensions;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -11,21 +15,21 @@ namespace sgc_lang_server
 {
     partial class SGCodeLangServer
     {
-        private readonly ManualResetEventSlim m_cacheLockNotEntered = new(true);
-        private readonly Lock m_cacheLock = new();
+        private readonly AsyncReaderWriterLock m_cacheLock = new(true);
+        private readonly ManualResetEventSlim m_cacheDirtyEvent = new(false);
+        internal static readonly List<string> m_cacheTrace = [];
+        internal static readonly Lock m_cacheTraceLock = new();
+        private CancellationToken m_cacheToken;
 
-        private void CreateCache()
+        private async void CreateCache(CancellationToken _0)
         {
-            using UIProgressWorker worker = CreateUIProgress();
+            using UIProgressWorker worker = CreateUIProgress(true);
             if (!string.IsNullOrEmpty(worker.ErrorMessage))
             {
                 SGCLogger.WriteLine("Progress failed with this exception: " + worker.ErrorMessage);
             }
 
-            if (worker.IsValid)
-            {
-                NotifyProgressBegin(worker.Token, new() { Title = "Starting IntelliSense", Message = "Building cache.", Cancellable = false, Percentage = 0 });
-            }
+            worker.NotifyBegin(new() { Title = "Starting IntelliSense", Message = "Building cache.", Cancellable = false, Percentage = 0 });
 
             try
             {
@@ -46,10 +50,7 @@ namespace sgc_lang_server
                 {
                     try
                     {
-                        if (worker.IsValid)
-                        {
-                            NotifyProgressReport(worker.Token, new() { Message = "Building cache.", Cancellable = false, Percentage = (uint)AsProgress(i, length) });
-                        }
+                        worker.NotifyReport(new() { Message = "Building cache.", Cancellable = false, Percentage = (uint)AsProgress(i, length) });
 
                         IRTree _ = IRTree.CreateFrom(m_uriDocuments[i].tree);
                         _.Destroy();
@@ -57,32 +58,28 @@ namespace sgc_lang_server
                     catch (NonexistentTypeException)
                     {
                     }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
                     catch (Exception ex)
                     {
                         m_reader.ClearLocalDefinitions();
-                        SGCLogger.WriteLine($"Contextualization failed in file: {m_cache.currentPath}.");
-                        SGCLogger.WriteLine("Exception: " + ex.ToString());
+                        LogMessage(new() { Message = $"Contextualization failed in file: {m_cache.currentPath}", MessageType = MessageType.Error });
+                        LogMessage(new() { Message = $"Exception logged: {ex}", MessageType = MessageType.Error });
                     }
                 }
 
-                if (worker.IsValid)
-                {
-                    NotifyProgressEnd(worker.Token, new());
-                }
-    
                 m_reader.ClearLocalDefinitions();
                 m_cacheReady.SetResult(true);
             }
             catch (Exception)
             {
                 m_cacheReady.TrySetResult(false);
-                if (worker.IsValid)
-                {
-                    NotifyProgressEnd(worker.Token, new() { Message = "Could not create cache." });
-                }
+                worker.NotifyEnd(new() { Message = "Could not create cache." });
             }
 
-            ReadOnlySpan<Problem> probs = m_cache.problems?.ToArray();
+            ReadOnlySpan<Problem> probs = m_cache.problems;
             if (probs.Length > 0)
             {
                 _WriteErrors(probs);
@@ -96,20 +93,41 @@ namespace sgc_lang_server
             m_docCacheThread.Join();
         }
 
-        private void PushCaches()
+        private async void PushCaches()
         {
             while (m_caching)
             {
-                m_cacheDirtyEvent.Wait();
-                m_cacheLockNotEntered.Wait();  // cant afford to write cache while another thread reads it
-
-                if (!m_caching)
-                    break; // last check
-
-                lock (m_cacheLock)
+                try
                 {
-                    CreateCache();
-                    m_cacheDirtyEvent.Reset();
+                    m_cacheDirtyEvent.Wait(m_cacheToken);
+                    if (!m_caching)
+                    {
+                        // last check
+                        break;
+                    }
+                }
+                catch
+                {
+                    m_cacheToken = default;
+                    continue;
+                }
+
+                using (await m_cacheLock.WriteLockAsync(m_cacheToken))
+                {
+                    try
+                    {
+                        CreateCache(m_cacheToken);
+                        m_cacheDirtyEvent.Reset();
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        m_cacheToken = default;
+                        continue;
+                    }
+                    finally
+                    {
+                        _ = PushAll();
+                    }
                 }
             }
         }
@@ -120,11 +138,12 @@ namespace sgc_lang_server
             m_docCacheThread.Start();
         }
 
-        private async Task<bool> WaitForCacheReady()
+        private async Task<bool> WaitForCacheReady(bool indefinite = false)
         {
             try
             {
-                await m_cacheReady.Task.WaitAsync(TimeSpan.FromMilliseconds(1000));
+                TimeSpan span = indefinite ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(1);
+                await m_cacheReady.Task.WaitAsync(span);
                 return true;
             }
             catch (Exception)
@@ -133,38 +152,69 @@ namespace sgc_lang_server
             }
         }
 
-        private async Task<bool> AcquireCacheLock()
+        private void SetCacheCancellationToken(CancellationToken token) => m_cacheToken = token;
+
+        private async Task<CacheLockScope> TryAcquireCacheLock() => await TryAcquireCacheLock(false);
+
+        private async Task<CacheLockScope> TryAcquireCacheLock(bool waitIndefinitely) => await TryAcquireCacheLock(waitIndefinitely, CancellationToken.None);
+
+        private async Task<CacheLockScope> TryAcquireCacheLock(bool waitIndefinitely, CancellationToken token = default)
         {
-            if (!m_cacheLockNotEntered.IsSet || m_cacheDirtyEvent.IsSet)
+            AsyncReaderWriterLock.Releaser releaser;
+            try
             {
-                return false;
+                if (!await _AcquireLock(waitIndefinitely))
+                {
+                    return default;
+                }
+
+                releaser = await m_cacheLock.ReadLockAsync(waitIndefinitely ? default : token);
+            }
+            catch
+            {
+                return default;
             }
 
-            bool ready = await WaitForCacheReady();
-            if (ready)
+            return new CacheLockScope(releaser);
+
+            async Task<bool> _AcquireLock(bool indefinite)
             {
-                m_cacheLock.Enter();
-                m_cacheLockNotEntered.Reset();
+                bool ready = await WaitForCacheReady(indefinite);
+                return ready;
             }
-
-            return true;
-        }
-
-        private void ReleaseCacheLock()
-        {
-            if (m_cacheLockNotEntered.IsSet)
-            {
-                return;
-            }
-
-            m_cacheLock.Exit();
-            m_cacheLockNotEntered.Set();
         }
 
         private static double AsProgress(int min, int max)
         {
-            double value = ((double)min / (double)max) * 100;
+            double value = (min / (double)max) * 100;
             return value;
+        }
+
+        private struct CacheLockScope : IDisposable
+        {
+            private AsyncReaderWriterLock.Releaser m_lock;
+
+            internal readonly bool HasValidLock => !m_lock.IsDefault();
+
+            internal CacheLockScope(AsyncReaderWriterLock.Releaser releaserHold)
+            {
+                m_lock = releaserHold;
+            }
+
+            internal void Dispose()
+            {
+                if (!HasValidLock)
+                {
+                    // Since the underlying lock will be reused,
+                    // do not dispose.
+                    return;
+                }
+
+                m_lock.Dispose();
+                m_lock = default;
+            }
+
+            void IDisposable.Dispose() => this.Dispose();
         }
     }
 }
