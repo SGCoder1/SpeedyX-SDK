@@ -8,11 +8,17 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <Nullable>enable</Nullable>
+	<TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\DOS.SDK\DOS.SDK.Build\DOS.SDK.Build.csproj" />
     <ProjectReference Include="..\..\SystemExtensions\SystemExtensions.csproj" />
+    <ProjectReference Include="..\DOS.SDK.Build.Binder\DOS.SDK.Build.Binder.csproj" />
     <ProjectReference Include="..\tester\tester.csproj" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="System.CommandLine" Version="3.0.0-rc.1.26425.128" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Plugs\" />
   </ItemGroup>
 </Project>

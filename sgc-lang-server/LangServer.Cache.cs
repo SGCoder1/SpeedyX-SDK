@@ -17,8 +17,6 @@ namespace sgc_lang_server
     {
         private readonly AsyncReaderWriterLock m_cacheLock = new(true);
         private readonly ManualResetEventSlim m_cacheDirtyEvent = new(false);
-        internal static readonly List<string> m_cacheTrace = [];
-        internal static readonly Lock m_cacheTraceLock = new();
         private CancellationToken m_cacheToken;
 
         private async void CreateCache(CancellationToken _0)
@@ -30,9 +28,19 @@ namespace sgc_lang_server
             }
 
             worker.NotifyBegin(new() { Title = "Starting IntelliSense", Message = "Building cache.", Cancellable = false, Percentage = 0 });
+                
+            ref CompilerCache cmpCache = ref m_cacheRef.Value;
 
             try
             {
+                if (m_uriDocuments.Length == 0)
+                {
+                    m_cacheRef.Value.locals = [];
+                    m_manager = new();
+                    m_reader = new(m_cacheRef);
+                    return;
+                }
+
                 SyntaxTree tree = m_uriDocuments[0].tree;
                 for (int i = 1; i < m_uriDocuments.Length; i++)
                 {
@@ -42,9 +50,10 @@ namespace sgc_lang_server
                 m_reader?.UnloadAllDependencies(); // unload everything before crossing over. this is going to be the main performance drop
 
                 m_manager = new();
-                m_cache = CacheManager.ConstructCache(tree, string.Empty);
-                m_reader = new(in m_cache);
+                m_cacheRef = CacheManager.ConstructCache(tree, string.Empty);
+                m_reader = new(m_cacheRef);
 
+                cmpCache = ref m_cacheRef.Value;
                 int length = m_uriDocuments.Length;
                 for (int i = 0; i < length; i++)
                 {
@@ -65,7 +74,7 @@ namespace sgc_lang_server
                     catch (Exception ex)
                     {
                         m_reader.ClearLocalDefinitions();
-                        LogMessage(new() { Message = $"Contextualization failed in file: {m_cache.currentPath}", MessageType = MessageType.Error });
+                        LogMessage(new() { Message = $"Contextualization failed in file: {cmpCache.currentPath}", MessageType = MessageType.Error });
                         LogMessage(new() { Message = $"Exception logged: {ex}", MessageType = MessageType.Error });
                     }
                 }
@@ -79,7 +88,7 @@ namespace sgc_lang_server
                 worker.NotifyEnd(new() { Message = "Could not create cache." });
             }
 
-            ReadOnlySpan<Problem> probs = m_cache.problems;
+            ReadOnlySpan<Problem> probs = ProblemReporter.Active.Diagnostics;
             if (probs.Length > 0)
             {
                 _WriteErrors(probs);
@@ -138,11 +147,11 @@ namespace sgc_lang_server
             m_docCacheThread.Start();
         }
 
-        private async Task<bool> WaitForCacheReady(bool indefinite = false)
+        private async Task<bool> WaitForCacheReady(bool longAsPossible = false)
         {
             try
             {
-                TimeSpan span = indefinite ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(1);
+                TimeSpan span = TimeSpan.FromSeconds(longAsPossible ? 10 : 1);
                 await m_cacheReady.Task.WaitAsync(span);
                 return true;
             }
@@ -156,19 +165,19 @@ namespace sgc_lang_server
 
         private async Task<CacheLockScope> TryAcquireCacheLock() => await TryAcquireCacheLock(false);
 
-        private async Task<CacheLockScope> TryAcquireCacheLock(bool waitIndefinitely) => await TryAcquireCacheLock(waitIndefinitely, CancellationToken.None);
+        private async Task<CacheLockScope> TryAcquireCacheLock(bool longAsPossible) => await TryAcquireCacheLock(longAsPossible, CancellationToken.None);
 
-        private async Task<CacheLockScope> TryAcquireCacheLock(bool waitIndefinitely, CancellationToken token = default)
+        private async Task<CacheLockScope> TryAcquireCacheLock(bool longAsPossible, CancellationToken token = default)
         {
             AsyncReaderWriterLock.Releaser releaser;
             try
             {
-                if (!await _AcquireLock(waitIndefinitely))
+                if (!await _AcquireLock(longAsPossible))
                 {
                     return default;
                 }
 
-                releaser = await m_cacheLock.ReadLockAsync(waitIndefinitely ? default : token);
+                releaser = await m_cacheLock.ReadLockAsync(longAsPossible ? default : token);
             }
             catch
             {
@@ -177,9 +186,9 @@ namespace sgc_lang_server
 
             return new CacheLockScope(releaser);
 
-            async Task<bool> _AcquireLock(bool indefinite)
+            async Task<bool> _AcquireLock(bool longAsPossible)
             {
-                bool ready = await WaitForCacheReady(indefinite);
+                bool ready = await WaitForCacheReady(longAsPossible);
                 return ready;
             }
         }

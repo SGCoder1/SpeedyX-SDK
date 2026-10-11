@@ -3,8 +3,11 @@ using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.BuildResources;
 using DOS.SDK.Build.Parsing;
+using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Emit;
 using DOS.SDK.Build.Syntax.Intermediate;
+using DOS.SDK.Build.Syntax.Stream;
+using DOS.SDK.Runtime.Processor;
 using IL2SG16.Exports;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -21,16 +24,13 @@ namespace IL2SG16
 
         internal ManagedLibraryParser(BuildOptions options) : base(options)
         {
-            m_cache.problems = [];
+            reporter = new(Language.SGC_IlCmp);
         }
 
-        internal override bool Parse(out IReadOnlyCollection<Problem> problems)
+        internal override bool Parse(out ReadOnlySpan<Problem> problems)
         {
-            problems = m_cache.problems;
-
             int typeBase = 0;
             Stack<ValueNode> evalStack = [];
-
 
             using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(sourcePath);
             ExportedILGenerator.AddExports(bios: true);
@@ -54,9 +54,15 @@ namespace IL2SG16
                         MethodDefinition method = type.Methods[j];
                         ref MethodCache mcache = ref cache.methods[j];
                         mcache.name = method.Name;
-                        mcache.external = method.IsPInvokeImpl;
-                        mcache.ctor = method.IsConstructor;
-                        mcache.generic = method.HasGenericParameters;
+
+                        if (method.IsPInvokeImpl)
+                            mcache.attributes |= MethodCacheAttributes.Extern;
+
+                        if (method.IsConstructor)
+                            mcache.attributes |= MethodCacheAttributes.Constructor;
+
+                        if (method.HasGenericParameters)
+                            mcache.attributes |= MethodCacheAttributes.Generic;
                     }
                 }
 
@@ -67,6 +73,11 @@ namespace IL2SG16
                         Debugger.WriteLine($"Current Method: {method.FullName}");
 
                         MethodBody body = method.Body;
+                        if (body is null)
+                        {
+                            continue;
+                        }
+
                         VariableDefinition[] vars = body.Variables.ToArray();
                         AsmCallingConvention conv = AsmCallingConvention.Normal;
 
@@ -98,7 +109,7 @@ namespace IL2SG16
 
                                 if (method.IsConstructor)
                                 {
-                                    code.Add(new("push", conv.this_ptr.ToLowerString())); // parameter push: this*
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, conv.this_ptr.ToLowerString())); // parameter push: this*
                                     continue;
                                 }
 
@@ -125,11 +136,11 @@ namespace IL2SG16
                                     }
 
                                     // p3 = this* for .ctors, normal data for others
-                                    code.Add(new("add", "sp", $"{4 * mref.Parameters.Count}")); // deallocate stack
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.ADD, "sp", $"{4 * mref.Parameters.Count}")); // deallocate stack
                                     continue;
                                 }
 
-                                code.Add(new SGAssemblyInstruction("nop"));
+                                code.Add(new SGAssemblyInstruction(MnemonicOpcode.NOP));
                             }
 
                             if (opc.IsLoadLocal(out asAddr, out index))
@@ -151,14 +162,14 @@ namespace IL2SG16
                                         //   push param1 (sp-4)
                                         //   mv a0, [sp-8] (param0)
 
-                                        code.Add(new("mv", "a0", $"[sp+{(vars.Length - vdef.Index) * 4}]"));
+                                        code.Add(new SGAssemblyInstruction(MnemonicOpcode.MV, "a0", $"[sp+{(vars.Length - vdef.Index) * 4}]"));
                                         continue;
                                     }
 
-                                    code.Add(new("nop"));
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.NOP));
                                 }
 
-                                code.Add(new("nop")); // stub
+                                code.Add(new SGAssemblyInstruction(MnemonicOpcode.NOP)); // stub
                             }
 
                             if (opc.IsCall())
@@ -172,7 +183,7 @@ namespace IL2SG16
                                 TypeReference declType = mref.DeclaringType;
                                 if (!ExportedILGenerator.IsExportable(declType))
                                 {
-                                    m_cache.problems.Add(new Error($"Unsupported type {declType.FullName} to convert."));
+                                    m_cache.problems.Add(new Problem("", ProblemKind.Error, $"Unsupported type {declType.FullName} to convert.", null!));
                                     continue;
                                 }
 
@@ -196,7 +207,7 @@ namespace IL2SG16
                                             bool intrinsic = fn.CustomAttributes.Any(m => m.AttributeType.Name == nameof(SGCodeIntrinsicMethod));
                                             bool replacement = fn.CustomAttributes.Any(m => m.AttributeType.Name == nameof(SGCodeReplacementMethod));
 
-                                            if (replacement && cache.ctor)
+                                            if (replacement && cache.IsConstructor)
                                             {
                                                 if (intrinsic)
                                                 {
@@ -220,24 +231,24 @@ namespace IL2SG16
                                 string mangled = MethodMangler.MangleFull(typeName, cache);
 
                                 if (declType.Scope != type.Scope &&
-                                    !m_cache.classes.Any(m => m.name == typeName))
+                                    !m_cache.classes.Find(m => m.name == typeName).IsDefault())
                                 {
                                     imports.Add(new SGAssemblyLabel(mangled));
                                 }
 
                                 if (opc == Code.Newobj)
                                 {
-                                    code.Add(new("push", "32")); // push allocs 4 bytes
-                                    code.Add(new("call", "__bios_malloc?I"));
-                                    code.Add(new("add", "sp", "4"));
-                                    code.Add(new("mv", "p7", conv.ret_val.ToLowerString()));
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, "32")); // push allocs 4 bytes
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.CALL, "__bios_malloc?I"));
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.ADD, "sp", "4"));
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.MV, "p7", conv.ret_val.ToLowerString()));
                                 }
 
                                 for (int i = 0; i < cache.parameters.Length; i++)
                                 {
                                     if (lastCode.IsCall() && i == 0)
                                     {
-                                        code.Add(new("push", conv.ret_val.ToLowerString()));
+                                        code.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, conv.ret_val.ToLowerString()));
                                         continue;
                                     }
 
@@ -248,10 +259,10 @@ namespace IL2SG16
                                         throw new Exception();
                                     }
 
-                                    code.Add(new("push", obj));
+                                    code.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, obj));
                                 }
 
-                                code.Add(new("call", mangled));
+                                code.Add(new SGAssemblyInstruction(MnemonicOpcode.CALL, mangled));
 
                                 lastCode = opc;
                                 lastOpr = opr;
@@ -277,9 +288,8 @@ namespace IL2SG16
                 }
             }
 
+            problems = m_cache.reporter.Diagnostics;
             return true;
         }
-
-
     }
 }

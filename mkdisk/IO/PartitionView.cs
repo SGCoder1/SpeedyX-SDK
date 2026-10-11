@@ -1,12 +1,16 @@
-﻿using DOS.SDK.Runtime.Structs;
+﻿using DOS.SDK.IO;
+using DOS.SDK.Runtime.Structs;
 using SysExtensions;
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Xml.Linq;
 
 namespace mkdisk.IO
 {
     internal readonly struct PartitionView
     {
-        private readonly FileSystemItemEntry m_root;
+        private readonly InlineArray2<FileSystemItemEntry> m_rootSector;
         private readonly DiskPartitionEntry m_entry;
         private readonly FileSystemEntry m_fileSystem;
         private readonly DiskWriter m_writer;
@@ -19,9 +23,10 @@ namespace mkdisk.IO
             m_writer = writer;
             m_entry = entry;
             m_fileSystem = fse;
-            m_root = root;
+            m_rootSector[0] = root;
 
-            Write(fse.AsBytes(), entry.startSector);
+            Write(MemoryConversions.AsBytes(in fse), entry.startSector);
+            Write(MemoryConversions.AsBytes(in root), fse.rootDirSector);
         }
 
         internal readonly void CreateFile(string path) => CreateFile(path, null);
@@ -34,27 +39,28 @@ namespace mkdisk.IO
             }
 
             path = path.Substring(1);
-
-            uint lastSectorWrite;
             string[] entries = path.Split('/');
-            FileSystemEntry fs = m_fileSystem;
-            FileSystemItemEntry parent = m_root;
 
             // There's going to be a lot of overwrites...
-            Write(m_root.AsBytes(), fs.rootDirSector);
-            lastSectorWrite = fs.rootDirSector;
+            // Well, every sector has 2 FSIEs. Pretty nice for contigious space.
+            FileSystemItemEntry parent = m_rootSector[0];
+            uint lastSectorWrite = parent.startEntrySector;
 
+            Span<byte> temp = new byte[Disk.SectorSize];
+            m_writer.ReadSectorRaw(temp, parent.startEntrySector);
+
+            InlineArray2<FileSystemItemEntry> currentSectorEntries = MemoryMarshal.AsRef<InlineArray2<FileSystemItemEntry>>(temp);
             for (int i = 0; i < entries.Length - 1; i++)
             {
                 FileSystemItemEntry current = Partitioner.CreateDirectory(ref parent, entries[i]);
-                Write(parent.AsBytes(), lastSectorWrite);
-                Write(current.AsBytes(), parent.startEntrySector);
-                lastSectorWrite = parent.startEntrySector;
+                this.AddToEntries(ref lastSectorWrite, ref currentSectorEntries, ref parent, current);
             }
 
             FileSystemItemEntry file = Partitioner.CreateFile(ref parent, entries[^1]);
-            Write(parent.AsBytes(), lastSectorWrite);
-            Write(file.AsBytes(), parent.startEntrySector);
+            this.AddToEntries(ref lastSectorWrite, ref currentSectorEntries, ref parent, file);
+                
+            Write(MemoryConversions.AsBytes(in currentSectorEntries), lastSectorWrite);    
+            lastSectorWrite = parent.startEntrySector;
 
             if (!sectorAlignedBuffer.IsEmpty)
             {
@@ -68,6 +74,40 @@ namespace mkdisk.IO
             ArgumentOutOfRangeException.ThrowIfLessThan(sector, m_entry.startSector, nameof(sector));
             ArgumentOutOfRangeException.ThrowIfGreaterThan(sector, m_entry.endSector, nameof(sector));
             m_writer.WriteSectorRaw(buffer, sector);
+        }
+
+        private void AddToEntries(
+            ref uint lastSectorWrite,
+            ref InlineArray2<FileSystemItemEntry> currentSectorEntries, 
+            ref FileSystemItemEntry parent, 
+            FileSystemItemEntry current)
+        {
+            for (int _i = 0; _i < 2; _i++)
+            {
+                ref FileSystemItemEntry entryToWrite = ref currentSectorEntries[_i];
+                if (entryToWrite.Equals(default))
+                {
+                    entryToWrite = current;
+                    parent = current;
+                    break;
+                }
+
+                if (_i == 1)
+                {
+                    uint extent = Partitioner.GetAvailableSectorOrThrow(m_writer, 1);
+                    if (extent == entryToWrite.startEntrySector)
+                    {
+                        extent++;
+                    }
+
+                    entryToWrite.extentSector = extent;
+                    Write(MemoryConversions.AsBytes(in currentSectorEntries), lastSectorWrite);
+
+                    currentSectorEntries = default;
+                    lastSectorWrite = extent;
+                    break;
+                }
+            }
         }
     }
 }

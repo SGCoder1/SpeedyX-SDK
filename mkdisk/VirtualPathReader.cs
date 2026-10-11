@@ -4,7 +4,7 @@ using DOS.SDK.Runtime.Structs;
 using DOS.SDK.System;
 using SysExtensions;
 using System;
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace mkdisk
@@ -95,22 +95,38 @@ namespace mkdisk
             return (FileSystemItemEntry)(DOSPtr<FileSystemItemEntry>)pDirectoryEntry;
         }
 
-        internal static VirtualPathInfo[] ListDirectories(FileSystemItemEntry entry, int partition, DOSPtr pReusableSector)
+        internal static VirtualPathInfo[] ListDirectories(FileSystemItemEntry entry, int partitionIdx, DOSPtr pReusableSector)
         {
             if (entry.entrySectorCount == 0)
             {
                 return [];
             }
 
-            VirtualPathInfo[] paths = new VirtualPathInfo[entry.entrySectorCount];
+            DynamicSafeArray<VirtualPathInfo> paths = [];
+            paths.Preallocate(4);
+
+            Partition partition = Emulator.Active.Disk.Partitions[partitionIdx];
             for (uint i = 0; i < entry.entrySectorCount; i++)
             {
-                Emulator.Active.Disk.Partitions[partition].Read(pReusableSector, entry.startEntrySector + i, 1);
-                FileSystemItemEntry tmp = Marshaller.As<FileSystemItemEntry>(pReusableSector);
-                ref var info = ref paths[i];
+                partition.Read(pReusableSector, entry.startEntrySector + i, 1);
+                
+                InlineArray2<FileSystemItemEntry> inlEntries = Marshaller.As<InlineArray2<FileSystemItemEntry>>(pReusableSector);
+                for (int _i = 0; _i < 2; _i++)
+                {
+                    ref readonly FileSystemItemEntry tmp = ref inlEntries[_i];
+                    if (tmp.attributes == 0)
+                    {
+                        break;
+                    }
+                    
+                    paths.Add(new() { name = Encoding.ASCII.GetString(tmp.name), folder = (tmp.attributes & FileSystemAttribute.Directory) != 0 });
 
-                info.path = Encoding.ASCII.GetString(tmp.name);
-                info.folder = (tmp.attributes & FileSystemAttribute.Directory) != 0;
+                    if (tmp.extentSector != 0 && _i == 1)
+                    {
+                        partition.Read(pReusableSector, tmp.extentSector, 1);
+                        continue;
+                    }
+                }
             }
 
             return paths;
@@ -119,7 +135,7 @@ namespace mkdisk
 
     internal struct VirtualPathInfo
     {
-        internal string path;
+        internal string name;
         internal bool folder;
     }
 }

@@ -7,6 +7,7 @@ using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Emit;
 using DOS.SDK.Runtime.Processor;
 using DOS.SDK.Runtime.Structs;
+using SysExtensions;
 using SysExtensions.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -31,11 +32,11 @@ namespace link
             m_data = [];
         }
 
-        internal override bool Parse(out IReadOnlyCollection<Problem> problems)
+        internal override bool Parse(out ReadOnlySpan<Problem> problems)
         {
             if (!BuildConsole.WriteBuildMessage(options, outputPath, out string[] paths))
             {
-                problems = [new Problem(sourcePath, ProblemKind.Error, "Could not find the path of a folder or an object file.", null!)];
+                problems = new Problem[] { new(sourcePath, ProblemKind.Error, "Could not find the path of a folder or an object file.", null!) };
                 return false;
             }
 
@@ -63,8 +64,7 @@ namespace link
                 imprObjs[i] = [];
             }
 
-            List<Problem> list = [];
-            problems = list;
+            DynamicSafeArray<Problem> list = [];
 
             // Verify if ALL of them are object files
             for (int i = 0; i < headers.Length; i++)
@@ -96,8 +96,9 @@ namespace link
                 dataBlocks[i] = reader.ReadBytes((int)header.data.size);
             }
 
-            if (list.Any(m => m.Kind == ProblemKind.Error))
+            if (list.Find(m => m.Kind == ProblemKind.Error) != null)
             {
+                problems = list;
                 return false;
             }
 
@@ -149,7 +150,7 @@ namespace link
 
             if (ContainsUnresolvedReferences(out var tmp))
             {
-                list.AddRange(tmp);
+                problems = tmp;
                 return false;
             }
 
@@ -195,6 +196,7 @@ namespace link
                 }
             }
 
+            problems = [];
             return true;
         }
 
@@ -203,7 +205,7 @@ namespace link
         // ------------------
         // Private Methods
         // ------------------
-        private bool ContainsUnresolvedReferences(out List<Problem> problems)
+        private bool ContainsUnresolvedReferences(out DynamicSafeArray<Problem> problems)
         {
             problems = [];
             bool result = false;

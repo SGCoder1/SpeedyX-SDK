@@ -56,6 +56,7 @@ namespace DOS.SDK.Build.Server
 
     [JsonSerializable(typeof(TextDocumentPositionParams))]
     [JsonSerializable(typeof(TextDocumentSyncKind))]
+    [JsonSerializable(typeof(TextDocumentSyncOptions))]
     [JsonSerializable(typeof(Tuple<uint, uint>))]
     [JsonSerializable(typeof(TypeDefinitionParams))]
 

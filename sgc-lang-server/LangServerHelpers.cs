@@ -267,7 +267,7 @@ namespace sgc_lang_server
 
         internal static int[] GetSemanticData(TokenStream stream, CachedSyntaxFilter filter)
         {
-            ReadOnlySpan<Token> filtered = stream.RawValues.Where(predi_tokens);
+            ReadOnlySpan<Token> filtered = ((ReadOnlySpan<Token>)stream.RawValues).Where(predi_tokens);
             DynamicSafeArray<int> result = [];
             result.Preallocate(MinTokenAllocation * 5);  // to avoid calling add a lot.
 

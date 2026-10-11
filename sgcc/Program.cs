@@ -67,7 +67,7 @@ namespace sgcc
             CompilerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {
-                BuildConsole.WriteProblems(problems);
+                BuildConsole.WriteProblems(problems, true);
                 return;
             }
 
@@ -77,18 +77,18 @@ namespace sgcc
                 IRTree tree = IRTree.CreateFrom(parser.Tree);
                 if (reader.HasErrors)
                 {
-                    BuildConsole.WriteProblems(reader.Problems);
+                    BuildConsole.WriteProblems(reader.Problems, true);
                     return;
                 }
 
                 if (options.Architecture == TargetArchitecture.spdx16 ||
                     options.Architecture == TargetArchitecture.spdx32)
                 {
-                    SGAssemblyVirtualRegisterAllocator allocator = new(tree, options);
+                    SGAssemblyVirtualRegisterAllocator allocator = new(tree.RawValues, options);
                     allocator.Devirtualize();
                 }
 
-                AssemblyGenerator generator = AssemblyGenerator.CreateGenerator(options, tree);
+                AssemblyGenerator generator = AssemblyGenerator.CreateGenerator(options, tree.RawValues);
                 generator.AssemblyName = "bin-sgc";
                 if (!generator.Generate())
                 {
@@ -105,7 +105,7 @@ namespace sgcc
                 using BinaryBuilder builder = generator.CreateBuilder();
                 if (!builder.Build())
                 {
-                    BuildConsole.WriteProblems(reader.Problems);
+                    BuildConsole.WriteProblems(reader.Problems, true);
                     return;
                 }
             }

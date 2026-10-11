@@ -19,11 +19,17 @@
     },
     "sgcc-test": {
       "commandName": "Project",
-      "commandLineArgs": "-d -t lib -op 3 -o test\\obj\\test.sglib -p test\\test.scproj"
+      "commandLineArgs": "-d -t obj -op 3 -o test\\obj\\test.sobj -p test\\test.scproj"
     },
     "sgcc-bios-reflib": {
       "commandName": "Project",
       "commandLineArgs": "-d -t rlib -op 0 -o bios\\obj\\bios.ref.sglib -p bios\\bios.scproj",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    },
+    "sgcc-clr-reflib": {
+      "commandName": "Project",
+      "commandLineArgs": "-d -t rlib -op 0\r\n-o corlib-clr\\obj\\corlib-clr.ref.sglib \r\n-p corlib-clr\\corlib-clr.scproj",
       "nativeDebugging": false,
       "hotReloadEnabled": false
     }

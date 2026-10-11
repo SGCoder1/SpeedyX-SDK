@@ -47,11 +47,7 @@ namespace link
             ObjectLinkerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {
-                foreach (var problem in problems)
-                {
-                    BuildConsole.WriteError(problem.Message);
-                }
-
+                BuildConsole.WriteProblems(problems, false);
                 return 1;
             }
 

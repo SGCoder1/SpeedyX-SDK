@@ -2,7 +2,6 @@
 using DOS.SDK.Runtime.Structs;
 using mkdisk.Exceptions;
 using mkdisk.IO;
-using SysExtensions;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -50,7 +49,10 @@ namespace mkdisk
 
             // Assign both sectors the possible values. File or
             // subdirectory creations will resolve the parent.
+            dir.creation = DateTime.Now;
+            dir.lastWrite = dir.creation;
             dir.startEntrySector = fileSystem.rootDirSector + 1u;
+            dir.entrySectorCount = 1;
             return dir;
         }
 
@@ -77,6 +79,7 @@ namespace mkdisk
             sub.startEntrySector = parent.startEntrySector + parent.entrySectorCount;
             sub.creation = DateTime.Now;
             sub.lastWrite = sub.creation;
+            sub.entrySectorCount = 1;
 
             Span<byte> src = Encoding.ASCII.GetBytes(name);
             src.CopyTo(sub.name);
@@ -128,13 +131,11 @@ namespace mkdisk
                 return;
             }
 
-            Span<byte> entrySectorBuffer = new byte[Disk.SectorSize]; 
-
-            DiskReader reader = new(writer.Path);
-            reader.ReadSectorRaw(entrySectorBuffer, info.entry.startEntrySector);
+            Span<byte> entrySectorBuffer = new byte[Disk.SectorSize];
+            writer.ReadSectorRaw(entrySectorBuffer, info.entry.startEntrySector);
 
             FileDataEntry data = MemoryMarshal.AsRef<FileDataEntry>(entrySectorBuffer);
-                        
+
             uint sectorLength = (uint)(sectorAlignedBuffer.Length / Disk.SectorSize);
             uint remaining = sectorLength - data.dataSectorCount;
             uint writing = sectorLength - remaining;
@@ -194,7 +195,7 @@ namespace mkdisk
             return file;
         }
 
-        private static uint GetAvailableSectorOrThrow(DiskWriter writer, uint requiredSectors)
+        internal static uint GetAvailableSectorOrThrow(DiskWriter writer, uint requiredSectors)
         {
             int result = writer.GetAvailableSector((int)requiredSectors);
             if (result < 0)

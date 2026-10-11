@@ -2,7 +2,7 @@
   "profiles": {
     "IL2SG16": {
       "commandName": "Project",
-      "commandLineArgs": "--output lib.dll tester.dll",
+      "commandLineArgs": "--type obj --dump-assembly --output lib.sobj tester.dll",
       "nativeDebugging": false
     }
   }

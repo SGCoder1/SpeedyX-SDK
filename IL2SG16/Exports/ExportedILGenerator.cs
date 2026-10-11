@@ -1,7 +1,9 @@
-﻿using DOS.SDK.Build.Binary;
+﻿using DOS.SDK.Build;
+using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Sections;
 using DOS.SDK.Build.Parsing;
 using DOS.SDK.Build.Syntax.Intermediate;
+using DOS.SDK.Runtime.Processor;
 using Mono.Cecil;
 using SysExtensions;
 using System;
@@ -33,9 +35,7 @@ namespace IL2SG16.Exports
         {
             MethodCache cache = default;
             cache.name = definition.Name;
-            cache.ctor = definition.IsConstructor;
-            cache.external = definition.IsPInvokeImpl;
-            cache.generic = definition.ContainsGenericParameter || definition.IsGenericInstance;
+            cache.returnType = __as_sgcode_type(definition.ReturnType);
             cache.parameters = [.. definition.Parameters.Select(m => {
                 LocalVariableCache c = default;
                 c.name = m.Name;
@@ -43,7 +43,15 @@ namespace IL2SG16.Exports
                 return c;
             })];
 
-            cache.returnType = __as_sgcode_type(definition.ReturnType);
+            if (definition.IsConstructor)
+                cache.attributes |= MethodCacheAttributes.Constructor;
+
+            if (definition.IsPInvokeImpl)
+                cache.attributes |= MethodCacheAttributes.Extern;
+
+            if (definition.ContainsGenericParameter || definition.IsGenericInstance)
+                cache.attributes |= MethodCacheAttributes.Generic;
+
             return cache;
         }
 
@@ -147,9 +155,9 @@ namespace IL2SG16.Exports
                 if (__ctor(mref))
                 {
                     ValueNode value = evaluation.Pop();
-                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("push", $"[{value.Value}]"));
-                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("push", "2"));
-                    BuildParser.Active.Text.Add(new SGAssemblyInstruction("call", "bios_fopen?pCB"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, $"[{value.Value}]"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction(MnemonicOpcode.PUSH, "2"));
+                    BuildParser.Active.Text.Add(new SGAssemblyInstruction(MnemonicOpcode.CALL, "bios_fopen?pCB"));
                     return;
                 }
             }

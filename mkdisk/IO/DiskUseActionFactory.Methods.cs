@@ -1,7 +1,6 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.Runtime;
 using DOS.SDK.Runtime.Structs;
-using DOS.SDK.System;
 using mkdisk.IO;
 using SysExtensions;
 using System;
@@ -37,11 +36,18 @@ namespace mkdisk
                 workingDirectory = context.importPath;
             }
 
-            string[] files = Directory.GetFiles(workingDirectory);
+            string[] files = Directory.GetFiles(workingDirectory, "*",
+                new EnumerationOptions() { AttributesToSkip = FileAttributes.ReparsePoint, RecurseSubdirectories = true });
+
             for (int i = 0; i < files.Length; i++)
             {
                 string translated = Partitioner.TranslatePath(files[i], workingDirectory);
-                view.CreateFile(translated);
+
+                Span<byte> buffer = new byte[Disk.SectorSize * 4];
+                using FileStream s0 = File.OpenRead(files[i]);
+                _ = s0.Read(buffer);
+
+                view.CreateFile(translated, buffer);
             }
         }
 
@@ -142,16 +148,18 @@ namespace mkdisk
         {
             Console.WriteLine($"Directory tree of {directoryPath}:");
             Console.WriteLine();
+            if (pathsWithin.Length == 0)
+            {
+                Console.WriteLine("[empty]");
+                return;
+            }
+
             for (int i = 0; i < pathsWithin.Length; i++)
             {
                 VirtualPathInfo info = pathsWithin[i];
-                Console.Write(info.path);
-                if (info.folder)
-                {
-                    Console.Write('/');
-                }
+                ConsoleColor color = info.folder ? ConsoleColor.Blue : ConsoleColor.White;
 
-                Console.WriteLine();
+                ColorizedConsole.WriteLine(string.Concat("   ", info.name, info.folder ? "/" : ""), color);
             }
         }
     }

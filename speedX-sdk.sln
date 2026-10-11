@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DOS.SDK.Build.Server", "DOS
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "sgcc", "sgcc\sgcc.csproj", "{A3224234-AD04-D3DA-4CD0-2B3A066F0B93}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DOS.SDK.Build.Binder", "DOS.SDK.Build.Binder\DOS.SDK.Build.Binder.csproj", "{01E35C1B-50F5-4F31-8AE1-F4BE636626C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -107,6 +109,10 @@ Global
 		{A3224234-AD04-D3DA-4CD0-2B3A066F0B93}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A3224234-AD04-D3DA-4CD0-2B3A066F0B93}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A3224234-AD04-D3DA-4CD0-2B3A066F0B93}.Release|Any CPU.Build.0 = Release|Any CPU
+		{01E35C1B-50F5-4F31-8AE1-F4BE636626C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{01E35C1B-50F5-4F31-8AE1-F4BE636626C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{01E35C1B-50F5-4F31-8AE1-F4BE636626C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{01E35C1B-50F5-4F31-8AE1-F4BE636626C1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

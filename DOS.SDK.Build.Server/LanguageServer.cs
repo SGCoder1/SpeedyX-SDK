@@ -21,7 +21,7 @@ namespace DOS.SDK.Build.Server
             this.connection = connection ?? throw new ArgumentNullException(nameof(connection));
             if (useDebugMode)
             {
-                connection.TraceSource.Switch.Level = SourceLevels.Verbose;
+                connection.TraceSource.Switch.Level = SourceLevels.Information;
                 connection.TraceSource.Listeners.Add(new ConsoleTraceListener(true));
             }
         }
@@ -111,7 +111,7 @@ namespace DOS.SDK.Build.Server
 
         protected static Diagnostic CreateDiagnostic(Problem problem)
         {
-            Position start = new((uint)problem.SyntaxItem.Line - 1, (uint)problem.SyntaxItem.StartChar);
+            Position start = new((uint)problem.SyntaxItem.Line - 1, (uint)problem.SyntaxItem.StartChar - 1);
             Position end = new(start.Line, (uint)(start.Character + problem.ReportedTextLength));
 
             DiagnosticSeverity severity = problem.Kind switch

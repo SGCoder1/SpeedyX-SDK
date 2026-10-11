@@ -13,17 +13,22 @@ namespace tester
 
         static void Main()
         {
-            MethodInfo? method = typeof(MainBootloader).GetMethod("BootStart");
-            method?.Invoke(new MainBootloader(), [new FirmwareAPI() { }]);
+            //MethodInfo? method = typeof(MainBootloader).GetMethod("BootStart");
+            //method?.Invoke(new MainBootloader(), [new FirmwareAPI() { }]);
 
-            uint ms = GetTickCount();
-            SGFileStream sgfs = new SGFileStream("killer");
+            //uint ms = GetTickCount();
+
+            int a = 2 + 1;
+            int b = 3 + 2;
+            int c = Add(a, b);
         }
+
+        static int Add(int a, int b) => a + b;
     }
 
-    internal class MainBootloader : Bootloader
+    internal sealed class MainBootloader : Bootloader
     {
-        public override void BootStart(FirmwareAPI api)
+        public override void BootStart(ref readonly FirmwareAPI api)
         {
         }
     }

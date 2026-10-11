@@ -1,65 +1,72 @@
-﻿using Mono.Cecil.Cil;
+﻿using System.Reflection.Metadata;
 
 namespace IL2SG16
 {
-    internal static class ILOpCodeExtensions
+    internal static partial class ILOpCodeExtensions
     {
         /// <summary>
-        /// <c>ldarg.#</c>, <c>ldarg.s</c>, <c>ldarg</c> (index = -1 if last 2)
+        /// <c>ldarg.#</c>, <c>ldarg.s</c>, <c>ldarg</c> (<paramref name="index"/> is -1 if last 2)
         /// </summary>
-        internal static bool IsLoadArg(this Code code, out bool asAddr, out int index)
+        internal static bool IsLoadArg(this ILOpCode code, out ILOperandInfo info)
         {
             switch (code)
             {
-                case Code.Ldarg_0:
-                case Code.Ldarg_1:
-                case Code.Ldarg_2:
-                case Code.Ldarg_3:
-                    asAddr = false;
-                    index = code - Code.Ldarg_0;
+                case ILOpCode.Ldarg_0:
+                case ILOpCode.Ldarg_1:
+                case ILOpCode.Ldarg_2:
+                case ILOpCode.Ldarg_3:
+                    info = new() { index = code - ILOpCode.Ldarg_0 };
                     return true;
 
-                case Code.Ldarg_S:
-                case Code.Ldarg:
-                    asAddr = false;
-                    index = -1;
+                case ILOpCode.Ldarg_s:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint8 };
                     return true;
 
-                case Code.Ldarga_S:
-                case Code.Ldarga:
-                    asAddr = true;
-                    index = -1;
+                case ILOpCode.Ldarga_s:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint8, readAsAddress = true };
+                    return true;
+
+                case ILOpCode.Ldarg:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint16 };
+                    return true;
+
+                case ILOpCode.Ldarga:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint16, readAsAddress = true };
                     return true;
 
                 default:
-                    index = -1;
-                    asAddr = false;
+                    info = default;
                     return false;
             }
         }
 
-        internal static bool IsLoadConstant(this Code code, out int value)
+        internal static bool IsLoadConstant(this ILOpCode code, out ILOperandInfo info)
         {
             switch (code)
             {
-                case Code.Ldc_I4_0:
-                case Code.Ldc_I4_1:
-                case Code.Ldc_I4_2:
-                case Code.Ldc_I4_3:
-                case Code.Ldc_I4_4:
-                case Code.Ldc_I4_5:
-                case Code.Ldc_I4_6:
-                case Code.Ldc_I4_7:
-                case Code.Ldc_I4_8:
-                case Code.Ldc_I4_M1:
-                    value = code - Code.Ldc_I4_0;
+                case ILOpCode.Ldc_i4_m1:
+                case ILOpCode.Ldc_i4_0:
+                case ILOpCode.Ldc_i4_1:
+                case ILOpCode.Ldc_i4_2:
+                case ILOpCode.Ldc_i4_3:
+                case ILOpCode.Ldc_i4_4:
+                case ILOpCode.Ldc_i4_5:
+                case ILOpCode.Ldc_i4_6:
+                case ILOpCode.Ldc_i4_7:
+                case ILOpCode.Ldc_i4_8:
+                    info = new() { index = code - ILOpCode.Ldc_i4_0 };
                     return true;
-                case Code.Ldc_I4:
-                case Code.Ldc_I4_S:
-                    value = -2;
+
+                case ILOpCode.Ldc_i4_s:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint8 };
                     return true;
+
+                case ILOpCode.Ldc_i4:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint16 };
+                    return true;
+                
                 default:
-                    value = -1;
+                    info = default;
                     return false;
             }
 
@@ -68,33 +75,35 @@ namespace IL2SG16
         /// <summary>
         /// <c>ldloc.#</c>, <c>ldloc</c>, <c>ldloc.s</c> (index = -1 if last 2)
         /// </summary>
-        internal static bool IsLoadLocal(this Code code, out bool asAddr, out int index)
+        internal static bool IsLoadLocal(this ILOpCode code, out ILOperandInfo info)
         {
             switch (code)
             {
-                case Code.Ldloc_0:
-                case Code.Ldloc_1:
-                case Code.Ldloc_2:
-                case Code.Ldloc_3:
-                    index = code - Code.Ldloc_0;
-                    asAddr = false;
+                case ILOpCode.Ldloc_0:
+                case ILOpCode.Ldloc_1:
+                case ILOpCode.Ldloc_2:
+                case ILOpCode.Ldloc_3:
+                    info = new() { index = code - ILOpCode.Ldloc_0 };
                     return true;
 
-                case Code.Ldloc:
-                case Code.Ldloc_S:
-                    index = -1;
-                    asAddr = false;
+                case ILOpCode.Ldloc_s:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint8 };
                     return true;
 
-                case Code.Ldloca:
-                case Code.Ldloca_S:
-                    index = -1;
-                    asAddr = true;
+                case ILOpCode.Ldloca_s:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint8, readAsAddress = true };
+                    return true;
+
+                case ILOpCode.Ldloc:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint16 };
+                    return true;
+
+                case ILOpCode.Ldloca:
+                    info = new() { index = -1, mode = ILOperandReadMode.uint16, readAsAddress = true };
                     return true;
 
                 default:
-                    index = -1;
-                    asAddr = false;
+                    info = default;
                     return false;
             }
         }
@@ -102,33 +111,27 @@ namespace IL2SG16
         /// <summary>
         /// <c>stloc.#</c>, <c>stloca</c>, <c>stloca.s</c> (index = -1 if last 2)
         /// </summary>
-        internal static bool IsStoreLocal(this Code code, out int index)
+        internal static bool IsStoreLocal(this ILOpCode code, out ILOperandInfo operand)
         {
             switch (code)
             {
-                case Code.Stloc_0:
-                    index = 0;
+                case ILOpCode.Stloc_0:
+                case ILOpCode.Stloc_1:
+                case ILOpCode.Stloc_2:
+                case ILOpCode.Stloc_3:
+                    operand = new() { mode = ILOperandReadMode.none, index = code - ILOpCode.Stloc_0 };
                     return true;
 
-                case Code.Stloc_1:
-                    index = 1;
+                case ILOpCode.Stloc_s:
+                    operand = new() { index = -1, mode = ILOperandReadMode.uint8 };
                     return true;
 
-                case Code.Stloc_2:
-                    index = 2;
-                    return true;
-
-                case Code.Stloc_3:
-                    index = 3;
-                    return true;
-
-                case Code.Stloc_S:
-                case Code.Stloc:
-                    index = -1;
+                case ILOpCode.Stloc:
+                    operand = new() { index = -1, mode = ILOperandReadMode.uint16 };
                     return true;
 
                 default:
-                    index = -1;
+                    operand = default;
                     return false;
             }
         }
@@ -136,19 +139,44 @@ namespace IL2SG16
         /// <summary>
         /// <c>call</c>, <c>calli</c>, <c>callvirt</c>, <c>newobj</c>
         /// </summary>
-        internal static bool IsCall(this Code code)
+        internal static bool IsCall(this ILOpCode code, out ILOperandInfo info)
         {
             switch (code)
             {
-                case Code.Call:
-                case Code.Calli:
-                case Code.Callvirt:
-                case Code.Newobj:
+                case ILOpCode.Call:
+                case ILOpCode.Calli:
+                case ILOpCode.Callvirt:
+                    info = new() { mode = ILOperandReadMode.etoken };
+                    return true;
+                case ILOpCode.Newobj:
+                    info = new() { mode = ILOperandReadMode.etoken, createNewObj = true };
                     return true;
 
                 default:
+                    info = default;
                     return false;
             }
         }
+    }
+
+    internal struct ILOperandInfo
+    {
+        internal ILOperandReadMode mode;
+        internal bool readAsAddress;
+        internal bool createNewObj;
+        internal int index;
+    }
+
+    internal enum ILOperandReadMode : byte
+    {
+        none,
+        int8,
+        uint8,
+        int16,
+        uint16,
+        int32,
+        uint32,
+        etoken,
+        ustring,
     }
 }

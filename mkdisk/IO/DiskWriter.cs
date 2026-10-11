@@ -1,6 +1,8 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.Runtime.Structs;
+using mkdisk.Exceptions;
 using SysExtensions;
+using SysExtensions.IO;
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -56,7 +58,7 @@ namespace mkdisk.IO
 
         internal void Flush()
         {
-            WriteSectorRaw(m_record.AsBytes(), 0);
+            WriteSectorRaw(MemoryConversions.AsBytes(in m_record), 0);
 
             InlineArray8<DiskPartitionEntry> inlineEntries = default;
             for (int i = 0; i < m_partitions.Length; i++)
@@ -64,7 +66,7 @@ namespace mkdisk.IO
                 inlineEntries[i] = m_partitions[i];
             }
 
-            WriteSectorRaw(inlineEntries.AsBytes(), m_record.partitionStartSector);
+            WriteSectorRaw(MemoryConversions.AsBytes(in inlineEntries), m_record.partitionStartSector);
             m_dirty = false;
         }
 
@@ -85,42 +87,38 @@ namespace mkdisk.IO
             const int searchSectors = 8;
             const int searchByteSize = Disk.SectorSize * searchSectors;
 
+            if (requiredSectors == 0)
+            {
+                return -1;
+            }
+
             int read;
             int allocatingSectors = 0; 
             int sectorIndex = 2;  // sectors 0 and 1 are always used
             Span<byte> sectorBuffer = new byte[searchByteSize];
 
+            using TemporaryPositionStream tmp0 = new(m_stream);
+            m_stream.Seek(Disk.SectorSize * sectorIndex, SeekOrigin.Begin);
+
             while ((read = m_stream.Read(sectorBuffer)) != 0)
             {
-                if (sectorBuffer.ContainsAnyExcept((byte)0))
-                {
-                    continue;
-                }
-
                 int searchingSectors = read / Disk.SectorSize;
-                if (requiredSectors - allocatingSectors > searchingSectors)
-                {
-                    // Oh won't this be fun?
-                    // Don't add the search index until the contigious check is done.
-                    allocatingSectors = searchingSectors;
-                    continue;
-                }
-
-                int contingiousChecked = 0;
                 for (int i = 0; i < searchingSectors; i++)
                 {
                     if (!sectorBuffer.Slice(i * Disk.SectorSize, Disk.SectorSize).ContainsAnyExcept((byte)0))
                     {
-                        contingiousChecked++;
-                        if (contingiousChecked == requiredSectors)
+                        allocatingSectors++;
+                        if (allocatingSectors == requiredSectors)
                         {
                             return sectorIndex;
                         }
-                    }
-                }
 
-                sectorIndex += searchingSectors + requiredSectors;
-                requiredSectors = 0;
+                        continue;
+                    }
+
+                    sectorIndex++;
+                    allocatingSectors = 0;
+                }
             }
 
             // Avoid dealing with misaligned sectors at the end. 
@@ -133,6 +131,14 @@ namespace mkdisk.IO
             m_sector = 2;
             m_dirty = true;
             m_record = StructFactory.GetDiskHeader(m_hardDisk ? DiskType.HDD : DiskType.ISO, m_bootable);
+        }
+
+        internal void ReadSectorRaw(Span<byte> buffer, uint sector)
+        {
+            MisalignedBufferException.ThrowIfMisaligned(buffer);
+
+            m_stream.Seek(sector * Disk.SectorSize, SeekOrigin.Begin);
+            m_stream.ReadExactly(buffer);
         }
 
         internal void WriteSectorRaw(ReadOnlySpan<byte> buffer, uint sector)

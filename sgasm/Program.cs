@@ -40,7 +40,7 @@ namespace sgasm
             AssemblerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {
-                BuildConsole.WriteProblems(problems);
+                BuildConsole.WriteProblems(problems, true);
                 return;
             }
 

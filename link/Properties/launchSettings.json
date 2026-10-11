@@ -4,6 +4,10 @@
       "commandName": "Project",
       "commandLineArgs": "-t flat \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\bin\\bios16.rom\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\obj\\bios-*.sobj ",
       "debugEngines": "managed,native"
+    },
+    "link-test": {
+      "commandName": "Project",
+      "commandLineArgs": "-t lib -o test.sglib test.sobj"
     }
   }
 }

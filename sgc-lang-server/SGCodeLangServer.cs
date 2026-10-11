@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,7 +30,7 @@ namespace sgc_lang_server
         private readonly Dictionary<string, UriSyntaxDocument> m_documents;
         private CacheReader m_reader = default!;
         private TypeCacheManager m_manager = new();
-        private CompilerCache m_cache;
+        private StrongBox<CompilerCache> m_cacheRef;
         private readonly Dictionary<string, List<Diagnostic>> m_diags = [];
         private TaskCompletionSource<bool> m_cacheReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private bool m_caching;
@@ -42,6 +43,7 @@ namespace sgc_lang_server
 #endif
             )
         {
+            m_cacheRef = new();
             m_docChangeToken = new();
             m_documents = [];
             m_uriDocuments = [];
@@ -82,7 +84,7 @@ namespace sgc_lang_server
                 for (int i = 0; i < sourceFiles.Length; i++)
                 {
                     Uri du = new(sourceFiles[i]);
-                    m_documents.Add(du.Unescape(), new() { text = $"#f \"{du.LocalPath}\" {Environment.NewLine}" + File.ReadAllText(sourceFiles[i]) });
+                    m_documents.Add(du.Unescape(), new() { text = $"#f \"{du.UnescapeLocal()}\" {Environment.NewLine}" + File.ReadAllText(sourceFiles[i]) });
                     TokenizeOne(du);
                 }
 
@@ -223,9 +225,10 @@ namespace sgc_lang_server
                     SGCLogger.WriteLine($"Something failed when getting completion items: {ex.Message}");
                 }
 
-                for (int i = 0; i < m_cache.classes?.Length; i++)
+                ref CompilerCache cmpCache = ref m_cacheRef.Value;
+                for (int i = 0; i < cmpCache.classes?.Length; i++)
                 {
-                    ClassCache cache = m_cache.classes[i];
+                    ClassCache cache = cmpCache.classes[i];
                     items.Add(new()
                     {
                         Label = cache.name,
@@ -234,9 +237,9 @@ namespace sgc_lang_server
                     });
                 }
 
-                for (int i = 0; i < m_cache.globalFields?.Length; i++)
+                for (int i = 0; i < cmpCache.globalFields?.Length; i++)
                 {
-                    FieldCache cache = m_cache.globalFields[i];
+                    FieldCache cache = cmpCache.globalFields[i];
                     items.Add(new()
                     {
                         Label = cache.name,
@@ -245,9 +248,9 @@ namespace sgc_lang_server
                     });
                 }
 
-                for (int i = 0; i < m_cache.globalMethods?.Length; i++)
+                for (int i = 0; i < cmpCache.globalMethods?.Length; i++)
                 {
-                    MethodCache cache = m_cache.globalMethods[i];
+                    MethodCache cache = cmpCache.globalMethods[i];
                     items.Add(new()
                     {
                         Label = cache.name,
@@ -369,6 +372,12 @@ namespace sgc_lang_server
                 using (await SemanticTokenLockScope.AcquireLockAsync(cancellationToken))
                 using (CacheLockScope scope = await TryAcquireCacheLock(true, cancellationToken))
                 {
+                    if (!scope.HasValidLock)
+                    {
+                        LogMessage(new() { MessageType = MessageType.Warning, 
+                            Message = "textDocument/semanticTokens was unable to hold the cache lock. It could be deadlocked."});
+                    }
+
                     Uri uri = new(param.TextDocument.Uri);
                     string absUri = uri.Unescape();
 

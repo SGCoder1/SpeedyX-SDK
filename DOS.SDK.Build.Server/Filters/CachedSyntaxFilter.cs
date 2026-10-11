@@ -296,7 +296,7 @@ namespace DOS.SDK.Build.Server.Filters
                         }
 
                         ICache result = null!;
-                        ReadOnlySpan<LocalVariableCache> locals = reader.GetLocalDefinitions();
+                        ReadOnlySpan<LocalVariableCache> locals = reader.GetLocalDefinitionsRaw();
                         ReadOnlySpan<FieldCache> fields = [.. reader.GetFields(reader.CurrentClass.name), .. reader.GetGlobalFields()];
                         ReadOnlySpan<MethodCache> methods = reader.GetOverloads(token.Name);
 
