@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace DOS.SDK.Build.Server.Filters
+﻿namespace DOS.SDK.Build.Server.Filters
 {
     internal class TokenizedSyntaxFilter
     {

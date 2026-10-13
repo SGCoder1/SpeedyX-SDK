@@ -1,6 +1,5 @@
 ﻿using DOS.SDK.Build;
 using DOS.SDK.Build.Binary.Builders;
-using DOS.SDK.Build.Binary.Generators;
 using DOS.SDK.Build.BuildResources;
 using link.Properties;
 using System.CommandLine;

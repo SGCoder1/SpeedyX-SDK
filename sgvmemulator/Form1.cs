@@ -1,7 +1,6 @@
 using DOS.SDK;
 using DOS.SDK.Runtime;
 using System;
-using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 

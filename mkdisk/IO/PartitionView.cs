@@ -1,10 +1,9 @@
 ﻿using DOS.SDK.IO;
 using DOS.SDK.Runtime.Structs;
-using SysExtensions;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Xml.Linq;
+using System.Text;
 
 namespace mkdisk.IO
 {
@@ -13,101 +12,150 @@ namespace mkdisk.IO
         private readonly InlineArray2<FileSystemItemEntry> m_rootSector;
         private readonly DiskPartitionEntry m_entry;
         private readonly FileSystemEntry m_fileSystem;
-        private readonly DiskWriter m_writer;
+        private readonly DiskStream m_reader;
 
-        internal PartitionView(DiskWriter writer, DiskPartitionEntry entry)
+        internal PartitionView(DiskStream stream, DiskPartitionEntry entry)
         {
-            FileSystemEntry fse = Partitioner.GetFileSystem(entry);
-            FileSystemItemEntry root = Partitioner.CreateRootDirectory(fse);
+            Span<byte> buffer = stackalloc byte[Disk.SectorSize * 1];
+            stream.ReadSectorRaw(buffer, entry.startSector);
 
-            m_writer = writer;
+            m_fileSystem = MemoryMarshal.Read<FileSystemEntry>(buffer);
+
+            stream.ReadSectorRaw(buffer, m_fileSystem.rootDirSector);
+            m_rootSector[0] = MemoryMarshal.Read<FileSystemItemEntry>(buffer);
+
+            m_reader = stream;
             m_entry = entry;
-            m_fileSystem = fse;
-            m_rootSector[0] = root;
-
-            Write(MemoryConversions.AsBytes(in fse), entry.startSector);
-            Write(MemoryConversions.AsBytes(in root), fse.rootDirSector);
         }
 
-        internal readonly void CreateFile(string path) => CreateFile(path, null);
-
-        internal readonly void CreateFile(string path, ReadOnlySpan<byte> sectorAlignedBuffer)
+        internal readonly bool ReadFile(string path, Span<byte> sectorAlignedBuffer)
         {
             if (path[0] != '/')
             {
                 throw new ArgumentException("Invalid path format. Prefix the root with '/' when inside the partition.");
             }
 
-            path = path.Substring(1);
-            string[] entries = path.Split('/');
+            string[] entries = path.Substring(1).Split('/');
 
-            // There's going to be a lot of overwrites...
-            // Well, every sector has 2 FSIEs. Pretty nice for contigious space.
             FileSystemItemEntry parent = m_rootSector[0];
-            uint lastSectorWrite = parent.startEntrySector;
-
             Span<byte> temp = new byte[Disk.SectorSize];
-            m_writer.ReadSectorRaw(temp, parent.startEntrySector);
+            m_reader.ReadSectorRaw(temp, parent.startEntrySector);
 
             InlineArray2<FileSystemItemEntry> currentSectorEntries = MemoryMarshal.AsRef<InlineArray2<FileSystemItemEntry>>(temp);
-            for (int i = 0; i < entries.Length - 1; i++)
+            if (!LookupDirectory(ref currentSectorEntries, ref parent, entries, entries.Length - 1))
             {
-                FileSystemItemEntry current = Partitioner.CreateDirectory(ref parent, entries[i]);
-                this.AddToEntries(ref lastSectorWrite, ref currentSectorEntries, ref parent, current);
+                return false;
             }
 
-            FileSystemItemEntry file = Partitioner.CreateFile(ref parent, entries[^1]);
-            this.AddToEntries(ref lastSectorWrite, ref currentSectorEntries, ref parent, file);
-                
-            Write(MemoryConversions.AsBytes(in currentSectorEntries), lastSectorWrite);    
-            lastSectorWrite = parent.startEntrySector;
-
-            if (!sectorAlignedBuffer.IsEmpty)
+            for (int i = 0; i < 2; i++)
             {
-                FileSystemWriteInfo info = new() { writingSector = parent.startEntrySector, entry = ref file };
-                Partitioner.EditFile(m_writer, ref info, sectorAlignedBuffer);
+                FileSystemItemEntry file = currentSectorEntries[i];
+                string name = Encoding.ASCII.GetString(file.name);
+
+                if (name == entries[^1])
+                {
+
+                }
             }
+
+            return true;
         }
 
-        internal readonly void Write(ReadOnlySpan<byte> buffer, uint sector)
+        internal readonly bool ReadDirectory(string path, out FileSystemItemEntry directory)
+        {
+            if (string.IsNullOrEmpty(path) || path[0] != '/')
+            {
+                throw new ArgumentException("Invalid path format. Prefix the root with '/' when inside the partition.");
+            }
+
+            string[] entries = path.Substring(1).Split('/');
+            FileSystemItemEntry parent = m_rootSector[0];
+
+            if (entries.Length == 1 && entries[0] == string.Empty)
+            {
+                directory = parent;
+                return true;
+            }
+
+            if (entries[^1] == string.Empty)
+            {
+                string[] newEntries = new string[entries.Length - 1];
+                Array.Copy(entries, 0, newEntries, 0, newEntries.Length);
+                entries = newEntries;
+            }
+
+            Span<byte> temp = new byte[Disk.SectorSize];
+            m_reader.ReadSectorRaw(temp, parent.startEntrySector);
+
+            InlineArray2<FileSystemItemEntry> currentSectorEntries = MemoryMarshal.AsRef<InlineArray2<FileSystemItemEntry>>(temp);
+            if (!LookupDirectory(ref currentSectorEntries, ref parent, entries, entries.Length))
+            {
+                directory = default;
+                return false;
+            }
+
+            directory = parent;
+            return true;
+        }
+
+        internal readonly void Read(Span<byte> buffer, uint sector)
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(sector, m_entry.startSector, nameof(sector));
             ArgumentOutOfRangeException.ThrowIfGreaterThan(sector, m_entry.endSector, nameof(sector));
-            m_writer.WriteSectorRaw(buffer, sector);
+            m_reader.ReadSectorRaw(buffer, sector);
         }
 
-        private void AddToEntries(
-            ref uint lastSectorWrite,
+        private bool LookupDirectory(
             ref InlineArray2<FileSystemItemEntry> currentSectorEntries, 
-            ref FileSystemItemEntry parent, 
-            FileSystemItemEntry current)
+            ref FileSystemItemEntry parent,
+            ReadOnlySpan<string> entries,
+            int lookupLength)
         {
-            for (int _i = 0; _i < 2; _i++)
+            for (int i = 0; i < lookupLength; i++)
             {
-                ref FileSystemItemEntry entryToWrite = ref currentSectorEntries[_i];
-                if (entryToWrite.Equals(default))
+                for (int ii = 0; ii < 2; ii++)
                 {
-                    entryToWrite = current;
-                    parent = current;
-                    break;
-                }
-
-                if (_i == 1)
-                {
-                    uint extent = Partitioner.GetAvailableSectorOrThrow(m_writer, 1);
-                    if (extent == entryToWrite.startEntrySector)
+                    FileSystemItemEntry entry = currentSectorEntries[ii];
+                    string name = Encoding.ASCII.GetString(GetRawCharsAscii(entry.name));
+                    if (name == entries[i])
                     {
-                        extent++;
+                        parent = currentSectorEntries[ii];
+                        ReadExtent(parent, ref currentSectorEntries);
+                        goto DirFound;
                     }
-
-                    entryToWrite.extentSector = extent;
-                    Write(MemoryConversions.AsBytes(in currentSectorEntries), lastSectorWrite);
-
-                    currentSectorEntries = default;
-                    lastSectorWrite = extent;
-                    break;
                 }
+
+                parent = currentSectorEntries[1];
+                if (parent.extentSector == 0)
+                {
+                    // Part of the path is not found.
+                    return false;
+                }
+
+                ReadExtent(parent, ref currentSectorEntries);
+
+            DirFound:;
             }
+
+            return true;
+        }
+
+        private static ReadOnlySpan<byte> GetRawCharsAscii(ReadOnlySpan<byte> asciiChars)
+        {
+            int index = asciiChars.IndexOf((byte)0);
+            if (index < 0)
+            {
+                return asciiChars;
+            }
+
+            return asciiChars[..index];
+        }
+
+        private void ReadExtent(FileSystemItemEntry parent, ref InlineArray2<FileSystemItemEntry> currentSectorEntries)
+        {
+            Span<byte> buffer = stackalloc byte[Disk.SectorSize];
+            Read(buffer, parent.startEntrySector);
+            currentSectorEntries = MemoryMarshal.Read<InlineArray2<FileSystemItemEntry>>(buffer);
         }
     }
 }

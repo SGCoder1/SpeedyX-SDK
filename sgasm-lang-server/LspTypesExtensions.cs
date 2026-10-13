@@ -1,7 +1,4 @@
 ﻿using LspTypes;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace sgasm_lang_server
 {

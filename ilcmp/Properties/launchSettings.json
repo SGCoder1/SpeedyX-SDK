@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "ilcmp": {
+      "commandName": "Project",
+      "commandLineArgs": "--type obj --dump-assembly --output lib.sobj tester.dll",
+      "nativeDebugging": false
+    }
+  }
+}

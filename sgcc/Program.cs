@@ -15,8 +15,8 @@ namespace sgcc
     {
         private static void Main(string[] args)
         {
-            Option<bool> asmDump = new("-d", "--dumpAssembly") { Description = BR.CLI.Dsc_Intermediate };
-            Option<bool> preProcess = new("--preProcess", "-pr") { Description = BR.CLI.Dsc_PreProc };
+            Option<bool> asmDump = new("-d", "--dump-assembly") { Description = BR.CLI.Dsc_Intermediate };
+            Option<bool> preProcess = new("--pre-process", "-pr") { Description = BR.CLI.Dsc_PreProc };
             Option<bool> asProject = new("--project", "-p") { Description = BR.CLI.Dsc_Project };
             Option<string> outputPath = new("--output", "-o") { Description = BR.CLI.Dsc_OutFile };
             Option<OptimizationLevel> optLevel = new("--optimization", "-op") { Description = BR.CLI.Dsc_Optimization };

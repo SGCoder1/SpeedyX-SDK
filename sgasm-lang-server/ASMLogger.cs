@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace sgasm_lang_server
+﻿namespace sgasm_lang_server
 {
     internal static class ASMLogger
     {

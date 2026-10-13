@@ -1,5 +1,4 @@
 ﻿using LspTypes;
-using System;
 
 namespace sgc_lang_server
 {

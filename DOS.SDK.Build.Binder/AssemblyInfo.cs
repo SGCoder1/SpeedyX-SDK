@@ -16,4 +16,4 @@ using System.Runtime.InteropServices;
 // The following GUID is for the ID of the typelib if this project is exposed to COM.
 
 [assembly: Guid("4da9dc1a-17c1-4b36-bcdc-ac4f6dca9401")]
-[assembly: InternalsVisibleTo("IL2SG16")]
+[assembly: InternalsVisibleTo("ilcmp")]

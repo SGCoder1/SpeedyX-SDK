@@ -2,9 +2,11 @@
 using DOS.SDK.Runtime.Structs;
 using mkdisk.Exceptions;
 using mkdisk.IO;
+using SysExtensions;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -69,7 +71,7 @@ namespace mkdisk
                 throw new ArgumentException("Parent directory entry must already have a sector. This entry is corrupted.");
             }
 
-            uint size = (uint)Marshal.SizeOf<FileSystemItemEntry>();
+            uint size = (uint)Unsafe.SizeOf<FileSystemItemEntry>();
             Debug.Assert(size == 64);
 
             parent.numberOfSubItems++;
@@ -99,14 +101,13 @@ namespace mkdisk
                 throw new ArgumentException("Parent directory entry must already have a sector. This entry is corrupted.");
             }
 
-            uint size = (uint)Marshal.SizeOf<FileSystemItemEntry>();
+            uint size = (uint)Unsafe.SizeOf<FileSystemItemEntry>();
             Debug.Assert(size == 64);
 
             parent.numberOfSubItems++;
 
             FileSystemItemEntry sub = default;
             sub.attributes = FileSystemAttribute.Normal;
-            sub.startEntrySector = parent.startEntrySector + parent.entrySectorCount;
             sub.creation = DateTime.Now;
             sub.lastWrite = sub.creation;
 
@@ -115,9 +116,8 @@ namespace mkdisk
             return sub;
         }
 
-        internal static void EditFile(DiskWriter writer, ref FileSystemWriteInfo info, ReadOnlySpan<byte> sectorAlignedBuffer)
+        internal static void EditFile(DiskStream stream, ref FileSystemWriteInfo info, ReadOnlySpan<byte> sectorAlignedBuffer)
         {
-            ArgumentNullException.ThrowIfNull(writer, nameof(writer));
             MisalignedBufferException.ThrowIfMisaligned(sectorAlignedBuffer);
 
             if ((info.entry.attributes & FileSystemAttribute.Directory) != 0)
@@ -127,27 +127,26 @@ namespace mkdisk
 
             if (info.entry.startEntrySector == 0)
             {
-                CreateNewFileInternal(writer, ref info, sectorAlignedBuffer);
+                CreateNewFileInternal(stream, ref info, sectorAlignedBuffer);
                 return;
             }
 
             Span<byte> entrySectorBuffer = new byte[Disk.SectorSize];
-            writer.ReadSectorRaw(entrySectorBuffer, info.entry.startEntrySector);
+            stream.ReadSectorRaw(entrySectorBuffer, info.entry.startEntrySector);
 
             FileDataEntry data = MemoryMarshal.AsRef<FileDataEntry>(entrySectorBuffer);
-
             uint sectorLength = (uint)(sectorAlignedBuffer.Length / Disk.SectorSize);
             uint remaining = sectorLength - data.dataSectorCount;
             uint writing = sectorLength - remaining;
 
             if (sectorLength > data.dataSectorCount)
             {
-                CreateNewExtentInternal(writer, ref info, data, sectorAlignedBuffer);
+                CreateNewExtentInternal(stream, ref info, data, sectorAlignedBuffer);
                 return;
             }
 
-            writer.WriteSectorRaw(sectorAlignedBuffer.Slice(0, (int)(writing * Disk.SectorSize)), data.startDataSector);
-            writer.WriteSectorRaw(new byte[Disk.SectorSize * remaining], data.startDataSector + writing);
+            stream.WriteSectorRaw(sectorAlignedBuffer.Slice(0, (int)(writing * Disk.SectorSize)), data.startDataSector);
+            stream.WriteSectorRaw(new byte[Disk.SectorSize * remaining], data.startDataSector + writing);
         }
 
         internal static DirectoryEntry CreateDirectory(FileSystemEntry fs)
@@ -195,9 +194,9 @@ namespace mkdisk
             return file;
         }
 
-        internal static uint GetAvailableSectorOrThrow(DiskWriter writer, uint requiredSectors)
+        internal static uint GetAvailableSectorOrThrow(DiskStream stream, uint requiredSectors)
         {
-            int result = writer.GetAvailableSector((int)requiredSectors);
+            int result = stream.GetAvailableSector((int)requiredSectors);
             if (result < 0)
             {
                 throw new StorageFullException();

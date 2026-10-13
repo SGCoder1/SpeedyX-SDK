@@ -1,6 +1,5 @@
 ﻿using DOS.SDK.Build;
 using DOS.SDK.Build.Binary.Builders;
-using DOS.SDK.Build.Binary.Generators;
 using DOS.SDK.Build.BuildResources;
 using DOS.SDK.Build.Parsing;
 using sgasm.Properties;
@@ -13,7 +12,7 @@ namespace sgasm
     {
         static void Main(string[] args)
         {
-            Option<AssemblyType> outputType = new("--outputType", "-t") { Description = string.Format(BR.CLI.Dsc_AsmType, "assembler"), Required = true };
+            Option<AssemblyType> outputType = new("--output-type", "-t") { Description = string.Format(BR.CLI.Dsc_AsmType, "assembler"), Required = true };
             Option<string> outputPath = new("--output", "-o") { Description = BR.CLI.Dsc_OutFile };
             Argument<string> sourcePath = new("path") { Description = BR.CLI.Dsc_SrcFile };
 

@@ -1,0 +1,5 @@
+﻿#0.1.1
+Wrote descriptions for all commands
+
+# 0.1.0
+First release

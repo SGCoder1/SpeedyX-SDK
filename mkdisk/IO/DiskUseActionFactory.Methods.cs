@@ -26,10 +26,15 @@ namespace mkdisk
                 return;
             }
 
-            using DiskWriter writer = new(context.diskPath, context.diskSize, context.asHardDiskDrive, context.asBootable);
+            using DiskStream writer = new(context.diskPath, false);
+            writer.IsHardDisk = context.asHardDiskDrive;
+            writer.IsBootable = context.asBootable;
+            writer.SetLength(context.diskSize);
             writer.Initialize();
 
-            PartitionView view = writer.CreatePartition((uint)context.partitionSize);
+            PartitionEditor editor = writer.CreatePartition((uint)context.partitionSize);
+            editor.Format();
+
             string workingDirectory = Path.GetDirectoryName(context.importPath);
             if (workingDirectory.Length == 0)
             {
@@ -47,7 +52,7 @@ namespace mkdisk
                 using FileStream s0 = File.OpenRead(files[i]);
                 _ = s0.Read(buffer);
 
-                view.CreateFile(translated, buffer);
+                editor.CreateFile(translated, buffer);
             }
         }
 
@@ -61,9 +66,9 @@ namespace mkdisk
 
             try
             {
-                using Emulator emu = GetTempEmulator(context.diskPath);
-                FileSystemItemEntry e = VirtualPathReader.GetDirectory(context.virtualPath, out int partition, out DOSPtr pReusableSector);
-                VirtualPathInfo[] paths = VirtualPathReader.ListDirectories(e, partition, pReusableSector);
+                using DiskStream stream = new(context.diskPath);
+                FileSystemItemEntry e = VirtualPathReader.GetDirectory(stream, context.virtualPath, out int partition);
+                VirtualPathInfo[] paths = VirtualPathReader.ListDirectories(stream, e, partition);
                 WriteFormattedDirectoryTree(context.virtualPath, paths);
             }
             catch (Exception ex)
@@ -85,18 +90,17 @@ namespace mkdisk
                 }
             }
 
-            using Emulator emu = GetTempEmulator(context.diskPath);
-            emu.Disk.Initialize();
+            DiskStream stream = new(context.diskPath);
+            stream.Initialize();
             return;
         }
 
         static void __impl_format(ArgumentOptions context)
         {
-            using Emulator emu = GetTempEmulator(context.diskPath);
+            using DiskStream stream = new(context.diskPath);
 
-            ReadOnlySpan<Partition> partitions = emu.Disk.Partitions;
-            if (!Checks.CheckFormattable(partitions) ||
-                !Checks.CheckPartitionAccess(partitions, context.partitionIndex))
+            if (!Checks.CheckFormattable(stream) ||
+                !Checks.CheckPartitionAccess(stream, context.partitionIndex))
             {
                 return;
             }
@@ -110,11 +114,10 @@ namespace mkdisk
                 }
             }
 
-            emu.Disk.Format(context.partitionIndex);
+            PartitionEditor editor = stream.EditPartition(context.partitionIndex);
+            editor.Format();
             return;
         }
-
-        private static Emulator GetTempEmulator(string diskPath) => new(new DefaultEmulatorGraphicsCanvas(), 4, diskPath);
 
         private static bool WriteConfirmationWarning(string warningMessage)
         {

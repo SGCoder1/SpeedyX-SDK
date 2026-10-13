@@ -3,51 +3,50 @@ using DOS.SDK.Runtime.Structs;
 using mkdisk.IO;
 using SysExtensions;
 using System;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace mkdisk
 {
     partial class Partitioner
     {
-        private static void CreateNewFileInternal(DiskWriter writer, ref FileSystemWriteInfo info, ReadOnlySpan<byte> sectorAlignedBuffer)
+        private static void CreateNewFileInternal(DiskStream stream, ref FileSystemWriteInfo info, ReadOnlySpan<byte> sectorAlignedBuffer)
         {
             uint sectorLength = (uint)(sectorAlignedBuffer.Length / Disk.SectorSize);
-            uint dataEntrySector = GetAvailableSectorOrThrow(writer, 1u);
+            uint dataEntrySector = GetAvailableSectorOrThrow(stream, 1u);
             info.entry.startEntrySector = dataEntrySector;
             info.entry.entrySectorCount = 1u;
 
             FileDataEntry data = new() { dataSectorCount = sectorLength };
-            writer.WriteSectorRaw(MemoryConversions.AsBytes(in data), dataEntrySector);
+            stream.WriteSectorRaw(MemoryConversions.AsBytes(in data), dataEntrySector);
 
-            uint rawDataSector = GetAvailableSectorOrThrow(writer, sectorLength);
+            uint rawDataSector = GetAvailableSectorOrThrow(stream, sectorLength);
 
             data.full = 1;
             data.startDataSector = rawDataSector;
-            writer.WriteSectorRaw(MemoryConversions.AsBytes(in data), dataEntrySector);
-            writer.WriteSectorRaw(sectorAlignedBuffer, rawDataSector);
-            writer.WriteSectorRaw(MemoryConversions.AsBytes(in info.entry), info.writingSector);
+            stream.WriteSectorRaw(MemoryConversions.AsBytes(in data), dataEntrySector);
+            stream.WriteSectorRaw(sectorAlignedBuffer, rawDataSector);
+            stream.WriteSectorRaw(MemoryConversions.AsBytes(in info.entry), info.writingSector);
         }
 
-        private static void CreateNewExtentInternal(DiskWriter writer, ref FileSystemWriteInfo info, FileDataEntry data, ReadOnlySpan<byte> sectorAlignedBuffer)
+        private static void CreateNewExtentInternal(DiskStream stream, ref FileSystemWriteInfo info, FileDataEntry data, ReadOnlySpan<byte> sectorAlignedBuffer)
         {
             uint sectorLength = (uint)(sectorAlignedBuffer.Length / Disk.SectorSize);
             uint remaining = sectorLength - data.dataSectorCount;
             uint writing = sectorLength - remaining;
 
             data.full = 1;
-            writer.WriteSectorRaw(MemoryConversions.AsBytes(in data), info.entry.startEntrySector);
-            writer.WriteSectorRaw(sectorAlignedBuffer.Slice(0, (int)(writing * Disk.SectorSize)), data.startDataSector);
+            stream.WriteSectorRaw(MemoryConversions.AsBytes(in data), info.entry.startEntrySector);
+            stream.WriteSectorRaw(sectorAlignedBuffer.Slice(0, (int)(writing * Disk.SectorSize)), data.startDataSector);
 
             if (data.extentSector == 0)
             {
-                data.extentSector = GetAvailableSectorOrThrow(writer, 1);
+                data.extentSector = GetAvailableSectorOrThrow(stream, 1);
             }
 
             FileDataEntry extentData = new() { dataSectorCount = remaining };
-            writer.WriteSectorRaw(MemoryConversions.AsBytes(in extentData), data.extentSector);
+            stream.WriteSectorRaw(MemoryConversions.AsBytes(in extentData), data.extentSector);
 
-            extentData.startDataSector = GetAvailableSectorOrThrow(writer, remaining);
-            writer.WriteSectorRaw(sectorAlignedBuffer.Slice((int)(writing * Disk.SectorSize)), extentData.startDataSector);
+            extentData.startDataSector = GetAvailableSectorOrThrow(stream, remaining);
+            stream.WriteSectorRaw(sectorAlignedBuffer.Slice((int)(writing * Disk.SectorSize)), extentData.startDataSector);
         }
     }
 }

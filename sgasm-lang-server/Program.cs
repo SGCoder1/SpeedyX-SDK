@@ -1,7 +1,6 @@
 ﻿using DOS.SDK.Build.Server;
 using DOS.SDK.Build.Server.MissingProtocol.Converters;
 using LspTypes;
-using Newtonsoft.Json.Serialization;
 using StreamJsonRpc;
 using System.Text.Json;
 using System.Text.Json.Serialization;

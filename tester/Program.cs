@@ -1,6 +1,4 @@
-﻿using DOS.SDK.IO;
-using DOS.SDK.System;
-using System.Reflection;
+﻿using DOS.SDK.System;
 using System.Runtime.InteropServices;
 
 namespace tester

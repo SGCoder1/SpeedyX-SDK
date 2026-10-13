@@ -1,8 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.CommandLine.Parsing;
+﻿using System.CommandLine.Parsing;
 using System.Globalization;
-using System.Text;
 
 namespace sgdasm
 {

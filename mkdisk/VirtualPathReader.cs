@@ -1,10 +1,10 @@
 ﻿using DOS.SDK.IO;
-using DOS.SDK.Runtime;
 using DOS.SDK.Runtime.Structs;
-using DOS.SDK.System;
+using mkdisk.IO;
 using SysExtensions;
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace mkdisk
@@ -13,18 +13,7 @@ namespace mkdisk
     {
         internal int PartitionIndex { get; }
 
-        internal string Path
-        {
-            get
-            {
-                if (field[0] == '/')
-                {
-                    field = string.Concat("R:", field);
-                }
-
-                return field;
-            }
-        }
+        internal string Path { get; }
 
         internal VirtualPath(string value)
         {
@@ -55,47 +44,28 @@ namespace mkdisk
 
     internal static class VirtualPathReader
     {
-        internal static SGFileStream Open(string virtualPath)
-        {
-            VirtualPath vpReader = new(virtualPath);
-
-            var partitions = Emulator.Active.Disk.Partitions;
-            if (vpReader.PartitionIndex >= partitions.Length)
-            {
-                ColorizedConsole.WriteLine($"Partition index is out of range. (You have {partitions.Length} partitions.)", ConsoleColor.Red);
-                return null;
-            }
-
-            return new(partitions[vpReader.PartitionIndex], vpReader.Path, FilePermission.ReadWrite, 512);
-        }
-
-        internal static FileSystemItemEntry GetDirectory(string virtualPath, out int partionIndex, out DOSPtr pReusableSector)
+        internal static FileSystemItemEntry GetDirectory(DiskStream stream, string virtualPath, out int partionIndex)
         {
             partionIndex = -1;
-            pReusableSector = DOSPtr.Zero;
 
             VirtualPath vpReader = new(virtualPath);
-            Partition[] partitions = Emulator.Active.Disk.Partitions;
-
-            if (!Checks.CheckPartitionAccess(partitions, vpReader.PartitionIndex))
+            if (!Checks.CheckPartitionAccess(stream, vpReader.PartitionIndex))
             {
                 return default;
             }
 
-            DOSPtr pDirectoryEntry = Marshaller.Malloc(64);
-            Partition partition = partitions[vpReader.PartitionIndex];
-            if (!partition.FileSystem.LookupDirectory(vpReader.Path, pDirectoryEntry))
+            PartitionView partition = stream.ViewPartition(vpReader.PartitionIndex);
+            if (!partition.ReadDirectory(vpReader.Path, out FileSystemItemEntry directory))
             {
                 ColorizedConsole.WriteLine($"Virtual directory does not exist.", ConsoleColor.Red);
                 return default;
             }
 
-            pReusableSector = pDirectoryEntry;
             partionIndex = vpReader.PartitionIndex;
-            return (FileSystemItemEntry)(DOSPtr<FileSystemItemEntry>)pDirectoryEntry;
+            return directory;
         }
 
-        internal static VirtualPathInfo[] ListDirectories(FileSystemItemEntry entry, int partitionIdx, DOSPtr pReusableSector)
+        internal static VirtualPathInfo[] ListDirectories(DiskStream stream, FileSystemItemEntry entry, int partitionIdx)
         {
             if (entry.entrySectorCount == 0)
             {
@@ -105,25 +75,27 @@ namespace mkdisk
             DynamicSafeArray<VirtualPathInfo> paths = [];
             paths.Preallocate(4);
 
-            Partition partition = Emulator.Active.Disk.Partitions[partitionIdx];
+            Span<byte> buffer = stackalloc byte[Disk.SectorSize];
+            PartitionView view = stream.ViewPartition(partitionIdx);
+
             for (uint i = 0; i < entry.entrySectorCount; i++)
             {
-                partition.Read(pReusableSector, entry.startEntrySector + i, 1);
-                
-                InlineArray2<FileSystemItemEntry> inlEntries = Marshaller.As<InlineArray2<FileSystemItemEntry>>(pReusableSector);
+                view.Read(buffer, entry.startEntrySector + i);
+                InlineArray2<FileSystemItemEntry> entriesRef = MemoryMarshal.Read<InlineArray2<FileSystemItemEntry>>(buffer);
+
                 for (int _i = 0; _i < 2; _i++)
                 {
-                    ref readonly FileSystemItemEntry tmp = ref inlEntries[_i];
+                    FileSystemItemEntry tmp = entriesRef[_i];
                     if (tmp.attributes == 0)
                     {
                         break;
                     }
-                    
+
                     paths.Add(new() { name = Encoding.ASCII.GetString(tmp.name), folder = (tmp.attributes & FileSystemAttribute.Directory) != 0 });
 
                     if (tmp.extentSector != 0 && _i == 1)
                     {
-                        partition.Read(pReusableSector, tmp.extentSector, 1);
+                        view.Read(buffer, tmp.extentSector);
                         continue;
                     }
                 }

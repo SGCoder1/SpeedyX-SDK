@@ -17,7 +17,7 @@
     },
     "mkdisk-list": {
       "commandName": "Project",
-      "commandLineArgs": "--mode list\r\n--virtual-path $PT0/ \r\neof.img",
+      "commandLineArgs": "--mode list\r\n--virtual-path $PT0/boot/ \r\neof.img",
       "nativeDebugging": false
     }
   }

@@ -32,6 +32,18 @@
       "commandLineArgs": "-d -t rlib -op 0\r\n-o corlib-clr\\obj\\corlib-clr.ref.sglib \r\n-p corlib-clr\\corlib-clr.scproj",
       "nativeDebugging": false,
       "hotReloadEnabled": false
+    },
+    "sgcc-bios-startup": {
+      "commandName": "Project",
+      "commandLineArgs": "-d \r\n-t obj \r\n-op 3 \r\n-r bios-startup\\deps\\bios.ref.sglib\r\n-o bios-startup\\obj\\bios-startup-a8.sobj \r\n-p bios-startup\\bios-startup.scproj",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
+    },
+    "sgcc-bios-startup-a8": {
+      "commandName": "Project",
+      "commandLineArgs": "-d \r\n-t obj \r\n-op 3 \r\n-a astro8 \r\n-r bios-startup\\deps\\bios.ref.sglib\r\n-o bios-startup\\obj\\bios-startup-a8.sobj \r\n-p bios-startup\\bios-startup.scproj",
+      "nativeDebugging": false,
+      "hotReloadEnabled": false
     }
   }
 }
