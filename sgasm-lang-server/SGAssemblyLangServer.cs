@@ -254,7 +254,7 @@ namespace sgasm_lang_server
                 DirectiveToken => directiveIndex,
                 IntConstantToken => integerIndex,
                 StringConstantToken or CharConstantToken => letterIndex,
-                IdentifierToken or NewLineToken or PunctuationToken or TextSymbolToken => defaultIndex,
+                IdentifierToken or NewLineToken or TextSymbolToken => defaultIndex,
                 _ => -1,
             };
         }

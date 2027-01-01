@@ -15,6 +15,8 @@ namespace sgcc
     {
         private static void Main(string[] args)
         {
+            Option<bool> a32compat = new("--compat-32bit", "-c32") { Description = BR.CLI.Dsc_32BitCompat };
+            Option<bool> noFrmPtr = new("--no-frame-ptr", "-nofrm") { Description = BR.CLI.Dsc_NoFramePtr };
             Option<bool> asmDump = new("-d", "--dump-assembly") { Description = BR.CLI.Dsc_Intermediate };
             Option<bool> preProcess = new("--pre-process", "-pr") { Description = BR.CLI.Dsc_PreProc };
             Option<bool> asProject = new("--project", "-p") { Description = BR.CLI.Dsc_Project };
@@ -23,11 +25,11 @@ namespace sgcc
             Option<TargetArchitecture> targetArch = new("--arch", "-a") { Description = BR.CLI.Dsc_Arch, };
             Option<AssemblyType> asmType = new("-t", "--type") { Description = string.Format(BR.CLI.Dsc_AsmType, "compiler"), Required = true };
             Option<string[]> refPaths = new("-r", "--references") { Description = BR.CLI.Dsc_RefLibs, Arity = ArgumentArity.OneOrMore };
-            Argument<string> sourcePath = new("path") { Arity = ArgumentArity.ExactlyOne };
+            Argument<string[]> sourcePath = new("paths") { Description = BR.CLI.Dsc_SrcFile };
 
             Console.Title = $"SGCode Compiler ({AssemblyInfo.Version})";
 
-            RootCommand root = [asProject, outputPath, optLevel, asmType, asmDump, preProcess, targetArch, refPaths, sourcePath];
+            RootCommand root = [a32compat, noFrmPtr, asProject, outputPath, optLevel, asmType, asmDump, preProcess, targetArch, refPaths, sourcePath];
             root.SetAction((result) =>
             {
                 BuildOptions options = new(
@@ -37,11 +39,18 @@ namespace sgcc
                     result.GetValue(asProject),
                     result.GetValue(preProcess),
                     result.GetValue(asmDump),
+                    result.GetValue(noFrmPtr),
                     result.GetValue(optLevel),
                     result.GetValue(targetArch),
                     result.GetValue(refPaths));
 
-                if (options.IsProjectManifiest && !File.Exists(options.SourcePath))
+                if (options.SourcePaths.Length == 0)
+                {
+                    BuildConsole.WriteError("No source files were given.");
+                    return;
+                }
+
+                if (options.IsProjectManifiest && !File.Exists(options.SourcePaths[0]))
                 {
                     BuildConsole.WriteError("Project file does not exist.");
                     return;

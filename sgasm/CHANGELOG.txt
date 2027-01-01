@@ -1,0 +1,7 @@
+﻿# 0.1.1
+- Positional argument change, now takes multiple files.
+- Fixed token parsing (unused token object caused unnecessary errors)
+- Supports parsing local labels
+
+# 0.1.0
+- First release

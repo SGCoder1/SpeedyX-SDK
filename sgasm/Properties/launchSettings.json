@@ -2,7 +2,12 @@
   "profiles": {
     "sgasm": {
       "commandName": "Project",
-      "commandLineArgs": "-ot obj \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\obj\\bios-asm.sobj \r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\src\\*.asm",
+      "commandLineArgs": "-t obj \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\obj\\bios-asm.sobj \r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\src\\bios.asm\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\src\\stubs.asm",
+      "debugEngines": "managed"
+    },
+    "sgasm-test": {
+      "commandName": "Project",
+      "commandLineArgs": "-t obj \r\n-o asm-test\\obj\\asm-test.sobj \r\nasm-test\\src\\test.d.asm",
       "debugEngines": "managed"
     }
   }

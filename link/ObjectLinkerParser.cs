@@ -2,6 +2,7 @@
 using DOS.SDK.Build.Binary;
 using DOS.SDK.Build.Binary.Builders;
 using DOS.SDK.Build.Binary.Sections;
+using DOS.SDK.Build.BuildResources;
 using DOS.SDK.Build.Parsing;
 using DOS.SDK.Build.Syntax;
 using DOS.SDK.Build.Syntax.Emit;
@@ -36,7 +37,7 @@ namespace link
         {
             if (!BuildConsole.WriteBuildMessage(options, outputPath, out string[] paths))
             {
-                problems = new Problem[] { new(sourcePath, ProblemKind.Error, "Could not find the path of a folder or an object file.", null!) };
+                problems = new Problem[] { new(sourcePath, ProblemKind.Error, BR.CLI.Err_SourceMissing, null!) };
                 return false;
             }
 

@@ -35,7 +35,7 @@
     },
     "sgcc-bios-startup": {
       "commandName": "Project",
-      "commandLineArgs": "-d \r\n-t obj \r\n-op 3 \r\n-r bios-startup\\deps\\bios.ref.sglib\r\n-o bios-startup\\obj\\bios-startup-a8.sobj \r\n-p bios-startup\\bios-startup.scproj",
+      "commandLineArgs": "-d \r\n-t obj \r\n-op 3 \r\n-r bios-startup\\deps\\bios.ref.sglib\r\n-o bios-startup\\obj\\bios-startup.sobj \r\n-p bios-startup\\bios-startup.scproj",
       "nativeDebugging": false,
       "hotReloadEnabled": false
     },

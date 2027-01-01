@@ -2,12 +2,17 @@
   "profiles": {
     "link": {
       "commandName": "Project",
-      "commandLineArgs": "-t flat \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\bin\\bios16.rom\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcCore\\bin\\Debug\\net10.0-windows\\bios\\obj\\bios-*.sobj ",
+      "commandLineArgs": "-t flat \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\bin\\bios16.rom\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\obj\\bios-asm.sobj \r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bios\\obj\\bios-sgc.sobj ",
       "debugEngines": "managed,native"
     },
     "link-test": {
       "commandName": "Project",
       "commandLineArgs": "-t lib -o test.sglib test.sobj"
+    },
+    "link-bootloader": {
+      "commandName": "Project",
+      "commandLineArgs": "-t flat \r\n-o C:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bootloader\\bin\\bootloader.rom\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bootloader\\obj\\bootloader.sobj\r\nC:\\Users\\somto\\source\\repos\\Compiler\\sgcc\\bin\\Debug\\net10.0\\bootloader\\obj\\bios-startup.sobj",
+      "debugEngines": "managed"
     }
   }
 }

@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DOS.SDK.Build.Binder", "DOS
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ilcmp", "ilcmp\ilcmp.csproj", "{7EF59DFD-AA06-188E-F348-AAE2C2073128}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "spdx-build", "spdx-build\spdx-build.csproj", "{F8AC4CD1-1E8E-4079-8602-17FD09F9D5DC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -113,6 +115,10 @@ Global
 		{7EF59DFD-AA06-188E-F348-AAE2C2073128}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{7EF59DFD-AA06-188E-F348-AAE2C2073128}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{7EF59DFD-AA06-188E-F348-AAE2C2073128}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F8AC4CD1-1E8E-4079-8602-17FD09F9D5DC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F8AC4CD1-1E8E-4079-8602-17FD09F9D5DC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F8AC4CD1-1E8E-4079-8602-17FD09F9D5DC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F8AC4CD1-1E8E-4079-8602-17FD09F9D5DC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

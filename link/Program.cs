@@ -10,9 +10,9 @@ namespace link
     {
         static void Main(string[] args)
         {
-            Option<AssemblyType> type = new("--asmType", "-t") { Description = string.Format(BR.CLI.Dsc_AsmType, "linker"), Required = true };
+            Option<AssemblyType> type = new("--type", "-t") { Description = string.Format(BR.CLI.Dsc_AsmType, "linker"), Required = true };
             Option<string> output = new("--output", "-o") { Description = BR.CLI.Dsc_OutFile, Arity = ArgumentArity.ExactlyOne };
-            Argument<string> path = new("filePath") { Description = BR.CLI.Dsc_SrcObjs, Arity = ArgumentArity.ExactlyOne };
+            Argument<string[]> path = new("paths") { Description = BR.CLI.Dsc_SrcObjs };
 
             Console.Title = $"SpeedyX Linker ({AssemblyInfo.Version})";
 
@@ -34,7 +34,7 @@ namespace link
             });
         }
 
-        private static int __true_main(AssemblyType type, string path, string? output)
+        private static int __true_main(AssemblyType type, string[] paths, string? output)
         {
             if (type == AssemblyType.obj)
             {
@@ -42,7 +42,7 @@ namespace link
                 return 1;
             }
 
-            BuildOptions options = new(type, path, output, false, false, 0);
+            BuildOptions options = new(type, paths, output, false, false, false, 0);
             ObjectLinkerParser parser = new(options);
             if (!parser.Parse(out var problems))
             {

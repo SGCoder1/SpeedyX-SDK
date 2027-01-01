@@ -68,7 +68,7 @@ namespace ilcmp
 
         private static int __true_main(BuildOptions options)
         {
-            if (!File.Exists(options.SourcePath))
+            if (!File.Exists(options.SourcePaths[0]))
             {
                 return (int)ProgramResult.FILE_NOT_FOUND;
             }
